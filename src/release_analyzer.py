@@ -37,12 +37,18 @@ _MOD_WORD = re.compile(r'(?<![a-z])mod(?![a-z])', re.I)
 # "Homebrew Update (v0.6.1)", "Updated videos": a later layer over the port, copied last
 _UPDATE_WORD = re.compile(r'(?<![a-z])updat', re.I)
 _MOD_TID = re.compile(r'^atmosphere/(?:contents|titles)/([0-9A-Fa-f]{16})/', re.I)
+# console saves made by the game (Just Dance offline mod): SD_Cache.0003 is cache storage 3,
+# a "Gamesave Data" folder holds files for a user's save. Their destinations start with '@',
+# never a microSD path: the Hub writes them into the console's save storages.
+_CACHE_DIR = re.compile(r'^SD_Cache\.(\d{1,5})$', re.I)
+_SAVE_DIR = re.compile(r'(?<![a-z])(?:game ?save|save ?data)(?![a-z])', re.I)
+CACHE_DST, SAVE_DST = '@cache/', '@save/'
 _LANGS = (
     ('ru', re.compile(r'(?<![a-z])rus|рус')),
     ('uk', re.compile(r'(?<![a-z])ukr|укр')),
     ('en', re.compile(r'(?<![a-z])eng|англ')),
 )
-KIND_ORDER = {'port': 0, 'data': 1, 'mod': 2}
+KIND_ORDER = {'port': 0, 'data': 1, 'mod': 2, 'cache': 3, 'save': 4}
 
 ListArchive = Callable[[str], Optional[List[str]]]
 
@@ -80,7 +86,7 @@ class Package:
 class Option:
     key: str                      # stable id: the folder or archive path inside the release
     name: str
-    kind: str                     # 'port' | 'data' | 'mod'
+    kind: str                     # 'port' | 'data' | 'mod' | 'cache' | 'save' (console saves)
     home: str                     # folder the option lives in
     files: List[Tuple[str, str]]  # (source, SD destination); source is inside `archive` when set
     archive: Optional[str] = None
@@ -166,7 +172,22 @@ def _sd_split(parts: Sequence[str]) -> Optional[Tuple[int, str]]:
     return None
 
 
+def _save_split(parts: Sequence[str]) -> Optional[Tuple[int, str]]:
+    """Console save files: (unit root length, '@cache/<index>/...' or '@save/...') or None.
+    All SD_Cache.* folders of one parent are one unit; a save folder is its own unit."""
+    for i, comp in enumerate(parts[:-1]):
+        m = _CACHE_DIR.match(comp)
+        if m:
+            return i, f'{CACHE_DST}{int(m.group(1))}/' + '/'.join(parts[i + 1:])
+        if _SAVE_DIR.search(comp):
+            return i + 1, SAVE_DST + '/'.join(parts[i + 1:])
+    return None
+
+
 def _classify(files: List[Tuple[str, str]]) -> Tuple[str, Set[int]]:
+    for kind, prefix in (('cache', CACHE_DST), ('save', SAVE_DST)):
+        if files and all(dst.startswith(prefix) for _, dst in files):
+            return kind, set()
     tids = set()
     has_nro = False
     for _, dst in files:
@@ -174,8 +195,8 @@ def _classify(files: List[Tuple[str, str]]) -> Tuple[str, Set[int]]:
         if dst.lower().endswith('.nro') and dst.lower().startswith('switch/'):
             has_nro = True
         m = _MOD_TID.match(dst)
-        if m:
-            tids.add(int(m.group(1), 16))
+        if m:   # a DLC's romfs.bin (Xenoblade 2 Torna) belongs to its game
+            tids.add(Package('', int(m.group(1), 16)).game_tid)
     return ('port' if has_nro else 'mod' if tids else 'data'), tids
 
 
@@ -202,7 +223,7 @@ def analyze(paths: Sequence[str], list_archive: Optional[ListArchive] = None) ->
         if low.endswith(PARTIAL_EXT):
             rel.skipped.append((p, 'download not finished'))
             continue
-        sd = _sd_split(parts)
+        sd = _sd_split(parts) or (None if low.endswith(PACKAGE_EXT + ARCHIVE_EXT) else _save_split(parts))
         if sd:
             units.setdefault('/'.join(parts[:sd[0]]), []).append((p, sd[1]))
         elif low.endswith(PACKAGE_EXT):
@@ -232,7 +253,7 @@ def analyze(paths: Sequence[str], list_archive: Optional[ListArchive] = None) ->
         if why != 'download not finished':
             continue
         parts = p.split('/')
-        sd = _sd_split(parts)
+        sd = _sd_split(parts) or _save_split(parts)
         if sd:
             partial_roots.add('/'.join(parts[:sd[0]]))
         partial_roots.update(d for d in port_dirs if d and _is_under(p, d))
@@ -278,7 +299,7 @@ def analyze(paths: Sequence[str], list_archive: Optional[ListArchive] = None) ->
                               lang=detect_lang(stem) or detect_lang(_basename(home))))
 
     for o in options:
-        if o.kind != 'mod':
+        if o.kind not in ('mod', 'save'):   # a save in a mod's folder is that mod's add-on
             continue
         above = [x for x in options if x.kind == 'mod' and x is not o and (
             (x.home != o.home and _is_under(o.home, x.home)) or
@@ -357,7 +378,7 @@ def _for_game(o: Option, g: Game, shared: bool) -> Option:
         return o
     other = {t for t in o.tids if t != g.tid}
     files = [(s, d) for s, d in o.files
-             if not (_MOD_TID.match(d) and int(_MOD_TID.match(d).group(1), 16) in other)]
+             if not (_MOD_TID.match(d) and Package('', int(_MOD_TID.match(d).group(1), 16)).game_tid in other)]
     return Option(o.key, o.name, o.kind, o.home, files, o.archive, {g.tid},
                   [u for u in o.updates if u.game_tid == g.tid], o.lang, parent=o.parent)
 
@@ -396,7 +417,7 @@ def default_choice(game: Game, lang: str = 'en') -> Set[str]:
     language found (a port's only data must not be left out); an untagged option whose files
     the chosen language set writes in full is dropped. Mods: only when the game has exactly one
     and its title ID matches; add-ons stay off. Options still downloading are never chosen."""
-    files = [o for o in game.options if o.kind != 'mod' and not o.incomplete]
+    files = [o for o in game.options if o.kind != 'mod' and not o.incomplete and o.parent is None]
     # port files named "... Mod" (Simpsons voice mods) are alternatives, like LayeredFS mods
     named = [o for o in files if _MOD_WORD.search(o.name)]
     files = [o for o in files if o not in named]

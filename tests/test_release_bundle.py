@@ -66,3 +66,32 @@ def test_loose_files_and_archive_bundle(tmp_path):
         assert names == ['.kefir/rules', '.kefir/switch (v0.4) [ENG].7z']
         assert t.extractfile('.kefir/rules').read() == b'switch/\tswitch/\n'
         assert t.extractfile(names[1]).read() == b'7z-bytes'
+
+
+def test_console_cache_and_save_bundles(tmp_path):
+    """Just Dance 2025 offline mod: SD_Cache.NNNN folders and a game save folder go to the
+    Hub as .kefir-cache.tar / .kefir-save.tar with the game id, not to the microSD."""
+    jd = '[0100BEE017FC0000]'
+    files = {
+        f'JD {jd}[v0].nsp': b'nsp',
+        'Cache Data/SD_Cache.0000/g1/a.bin': b'A' * 100,
+        'Cache Data/SD_Cache.0000/g1/b.bin': b'B' * 0x4001,
+        'Cache Data/SD_Cache.0008/g1/a.bin': b'C' * 10,
+        'Offline Gamesave Data/OfflineSaveNx.txt': b'save',
+    }
+    for r, data in files.items():
+        (tmp_path / r).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / r).write_bytes(data)
+    rel = analyze(list(files))
+    assert sorted(o.kind for o in rel.games[0].options) == ['cache', 'save']
+    out = bundles(rel, rc.defaults(rel), tmp_path)
+    assert sorted(b.name for b in out) == ['JD - Cache Data 0100BEE017FC0000.kefir-cache.tar',
+                                           'JD - Offline Gamesave Data 0100BEE017FC0000.kefir-save.tar']
+    by_kind = {b.name.rsplit('.', 2)[1]: b for b in out}
+    with tarfile.open(fileobj=io.BytesIO(read_all(by_kind['kefir-cache']))) as t:
+        names = [m.name for m in t.getmembers()]
+        assert names == ['.kefir/sizes', '0/g1/a.bin', '0/g1/b.bin', '8/g1/a.bin']
+        assert t.extractfile('.kefir/sizes').read() == b'0\t49152\n8\t16384\n'
+        assert t.extractfile('8/g1/a.bin').read() == b'C' * 10
+    with tarfile.open(fileobj=io.BytesIO(read_all(by_kind['kefir-save']))) as t:
+        assert {m.name: t.extractfile(m).read() for m in t.getmembers()} == {'OfflineSaveNx.txt': b'save'}

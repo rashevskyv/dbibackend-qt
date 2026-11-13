@@ -20,7 +20,8 @@ def is_smart(rel: Release) -> bool:
 def defaults(rel: Release, lang: str = 'en') -> Choice:
     choice = {g.tid: default_choice(g, lang) for g in rel.games}
     # shared ports (Donkey Kong Country: one switch/ for three stubs): all of them, the dialog lets the user untick
-    choice[ORPHANS] = {o.key for o in rel.orphans if o.kind != 'mod' and not o.incomplete}
+    # a console save without its game has no title id to go to
+    choice[ORPHANS] = {o.key for o in rel.orphans if o.kind not in ('mod', 'cache', 'save') and not o.incomplete}
     return choice
 
 

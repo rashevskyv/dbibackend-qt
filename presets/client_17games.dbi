@@ -1,0 +1,409 @@
+{
+  "name": "client",
+  "created_at": "2026-11-12T18:43:59.833362",
+  "files": [
+    {
+      "name": "The Legend of Zelda Breath of the Wild [B+U786432+2DLC].nsp",
+      "path": "G:\\games\\The Legend of Zelda Breath of the Wild [B+U786432+2DLC].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "The Legend of Zelda Tears of the Kingdom [B+U393216].nsp",
+      "path": "G:\\games\\The Legend of Zelda Tears of the Kingdom [B+U393216].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Persona 5 Royal [01005CA01580E000][v0] (14.19 GB).nsz",
+      "path": "G:\\games\\Persona 5 Royal [01005CA01580E000][v0] (14.19 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Persona 5 Royal [01005CA01580E800][v65536] (0.03 GB).nsz",
+      "path": "G:\\games\\Persona 5 Royal [01005CA01580E800][v65536] (0.03 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles Definitive Edition [0100FF500E34A000][v0] (13.66 GB).nsz",
+      "path": "D:\\Downloads\\switch\\Xenoblade Chronicles Definitive Edition [NSZ]\\Xenoblade Chronicles Definitive Edition [0100FF500E34A000][v0] (13.66 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles Definitive Edition [0100FF500E34A800][v196608] (0.05 GB).nsz",
+      "path": "D:\\Downloads\\switch\\Xenoblade Chronicles Definitive Edition [NSZ]\\Xenoblade Chronicles Definitive Edition [0100FF500E34A800][v196608] (0.05 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [0100e95004038000][v0] (13.02 GB).nsz",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [0100e95004038000][v0] (13.02 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [0100E95004038800][v983040] (0.17 GB).nsz",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [0100E95004038800][v983040] (0.17 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC Torna The Golden Country Brand New Story Content Pack] [0100E95004039001][v196608] (3.08 GB).nsz",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC Torna The Golden Country Brand New Story Content Pack] [0100E95004039001][v196608] (3.08 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC New Quests Pack] [0100E95004039002][v393216].nsp",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC New Quests Pack] [0100E95004039002][v393216].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC New Rare Blade Pack] [0100E95004039003][v393216] (0.21 GB).nsz",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC New Rare Blade Pack] [0100E95004039003][v393216] (0.21 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC New Challenge Mode Pack] [0100E95004039004][v262144] (0.46 GB).nsz",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC New Challenge Mode Pack] [0100E95004039004][v262144] (0.46 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC Helpful Items Pack] [0100E95004039005][v720896].nsp",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC Helpful Items Pack] [0100E95004039005][v720896].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC My Nintendo Bonus Items] [0100E95004039006][v0].nsp",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC My Nintendo Bonus Items] [0100E95004039006][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Xenoblade Chronicles 2 [DLC Japanese-Voice Pack] [0100E95004039063][v0].nsp",
+      "path": "G:\\games\\Xenoblade Chronicles 2 [DLC Japanese-Voice Pack] [0100E95004039063][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [01002E7016C46000][v1376256][UKR+REPACK].nsp",
+      "path": "G:\\games\\Cult of the Lamb [01002E7016C46000][v1376256][UKR+REPACK].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [DLC Cthulhu Follower Form] [01002E7016C47001][v0].nsp",
+      "path": "G:\\games\\Cult of the Lamb [DLC Cthulhu Follower Form] [01002E7016C47001][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [DLC Cultist Pack] [01002E7016C47002][v0].nsp",
+      "path": "G:\\games\\Cult of the Lamb [DLC Cultist Pack] [01002E7016C47002][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [DLC Heretic Pack] [01002E7016C47003][v0].nsp",
+      "path": "G:\\games\\Cult of the Lamb [DLC Heretic Pack] [01002E7016C47003][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [DLC Sinful Pack] [01002E7016C47004][v0].nsp",
+      "path": "G:\\games\\Cult of the Lamb [DLC Sinful Pack] [01002E7016C47004][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [DLC Pilgrim Pack] [01002E7016C47005][v0].nsp",
+      "path": "G:\\games\\Cult of the Lamb [DLC Pilgrim Pack] [01002E7016C47005][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Cult of the Lamb [DLC Woolhaven] [01002E7016C47006][v0].nsp",
+      "path": "G:\\games\\Cult of the Lamb [DLC Woolhaven] [01002E7016C47006][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Pokemon Sword [0100ABF008968000][v0] (9.53 GB).nsz",
+      "path": "G:\\games\\Pokemon Sword [0100ABF008968000][v0] (9.53 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Pokemon Sword [DLC The Isle of Armor][0100ABF008969001][v0].nsp",
+      "path": "G:\\games\\Pokemon Sword [DLC The Isle of Armor][0100ABF008969001][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Pokemon Sword [DLC The Crown Tundra][0100ABF008969002][v0].nsp",
+      "path": "G:\\games\\Pokemon Sword [DLC The Crown Tundra][0100ABF008969002][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Kirby and the Forgotten Land [01004D300C5AE000][v65536][UKR+REPACK].nsp",
+      "path": "G:\\games\\Kirby and the Forgotten Land [01004D300C5AE000][v65536][UKR+REPACK].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Pokemon Legends Arceus [01001F5010DFA000][v0] (6.01 GB).nsz",
+      "path": "G:\\games\\Pokemon Legends Arceus [01001F5010DFA000][v0] (6.01 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SUPER MARIO ODYSSEY [0100000000010000][v262144][UKR+REPACK].nsp",
+      "path": "G:\\games\\SUPER MARIO ODYSSEY [0100000000010000][v262144][UKR+REPACK].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Hades 2 [0100A00019DE0000][v0].nsp",
+      "path": "G:\\games\\Hades 2 [0100A00019DE0000][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Hades 2 [0100A00019DE0800][v393216] (2.34 GB).nsz",
+      "path": "G:\\games\\Hades 2 [0100A00019DE0800][v393216] (2.34 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Danganronpa Trigger Happy Havoc Anniversary Edition [0100A3301618E000][v0] (2.75 GB).nsz",
+      "path": "D:\\Downloads\\switch\\Danganronpa Collection 1-4 [NSZ]\\1. Danganronpa Trigger Happy Havoc Anniversary Edition (2010)\\Danganronpa Trigger Happy Havoc Anniversary Edition [0100A3301618E000][v0] (2.75 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Danganronpa Trigger Happy Havoc Anniversary Edition [0100A3301618E800][v65536] (0.05 GB).nsz",
+      "path": "D:\\Downloads\\switch\\Danganronpa Collection 1-4 [NSZ]\\1. Danganronpa Trigger Happy Havoc Anniversary Edition (2010)\\Danganronpa Trigger Happy Havoc Anniversary Edition [0100A3301618E800][v65536] (0.05 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Danganronpa 2 Goodbye Despair Anniversary Edition [01003A3016190000][v0] (3.68 GB).nsz",
+      "path": "D:\\Downloads\\switch\\Danganronpa Collection 1-4 [NSZ]\\2. Danganronpa 2 Goodbye Despair Anniversary Edition (2012)\\Danganronpa 2 Goodbye Despair Anniversary Edition [01003A3016190000][v0] (3.68 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "Danganronpa 2 Goodbye Despair Anniversary Edition [01003A3016190800][v65536] (0.09 GB).nsz",
+      "path": "D:\\Downloads\\switch\\Danganronpa Collection 1-4 [NSZ]\\2. Danganronpa 2 Goodbye Despair Anniversary Edition (2012)\\Danganronpa 2 Goodbye Despair Anniversary Edition [01003A3016190800][v65536] (0.09 GB).nsz",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [010069C01AB82000][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\SHIN MEGAMI TENSEI V Vengeance [010069C01AB82000][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [010069C01AB82800][v196608].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\SHIN MEGAMI TENSEI V Vengeance [010069C01AB82800][v196608].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC 2 Sacred Treasure Sets [010069C01AB83007][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC 2 Sacred Treasure Sets [010069C01AB83007][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC Demon Subquest Holy Will and Profane Dissent] [010069C01AB83005][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC Demon Subquest Holy Will and Profane Dissent] [010069C01AB83005][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC Demon Subquest Sakura Cinders of the East] [010069C01AB83006][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC Demon Subquest Sakura Cinders of the East] [010069C01AB83006][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC Mitama Dance of EXP] [010069C01AB83003][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC Mitama Dance of EXP] [010069C01AB83003][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC Mitama Dance of Miracles] [010069C01AB83004][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC Mitama Dance of Miracles] [010069C01AB83004][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC Mitama Dance of Wealth] [010069C01AB83002][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC Mitama Dance of Wealth] [010069C01AB83002][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    },
+    {
+      "name": "SHIN MEGAMI TENSEI V Vengeance [DLC Safety Difficulty] [010069C01AB83001][v0].nsp",
+      "path": "D:\\Downloads\\switch\\Shin Megami Tensei 5 Vengeance [NSP]\\7 DLC\\SHIN MEGAMI TENSEI V Vengeance [DLC Safety Difficulty] [010069C01AB83001][v0].nsp",
+      "checked": true,
+      "folder": null,
+      "target": 0
+    }
+  ],
+  "releases": {
+    "D:\\Downloads\\switch\\Pokemon Legends Arceus [NSZ]\\Russian Language Mod (23.02.2022)": {
+      "01001F5010DFA000": [
+        "."
+      ],
+      "0000000000000000": []
+    },
+    "D:\\Downloads\\switch\\Pokemon Sword and Shield [NSZ]\\Russian Language Mod (22.05.2021)": {
+      "01008DB008C2C000": [],
+      "0100ABF008968000": [
+        "."
+      ],
+      "0000000000000000": []
+    },
+    "G:\\games\\NieR Automata": {
+      "0100B8E016F76000": [
+        "\u0423\u043a\u0440\u0430\u0457\u043d\u0456\u0437\u0430\u0442\u043e\u0440\u0438/Nier_Automata_UKR.zip"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games",
+        "game": "NieR Automata",
+        "skip": [],
+        "tid": "0100B8E016F76000"
+      }
+    },
+    "G:\\games\\Hades": {
+      "0100535012974000": [
+        "\u0423\u043a\u0440\u0430\u0457\u043d\u0456\u0437\u0430\u0442\u043e\u0440\u0438/+/Hades_UKR"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games",
+        "game": "Hades",
+        "skip": [],
+        "tid": "0100535012974000"
+      }
+    },
+    "G:\\games\\Jamboree": {
+      "0100965017338000": [
+        "\u0423\u043a\u0440\u0430\u0457\u043d\u0456\u0437\u0430\u0442\u043e\u0440\u0438/SMParty_Jamboree_Ukr_v1.0.zip"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games",
+        "game": "Jamboree",
+        "skip": [],
+        "tid": "0100965017338000"
+      }
+    },
+    "G:\\games\\Xenoblade_DE_Russian_v1.0.zip": {
+      "0100FF500E34A000": [
+        "Xenoblade_DE_Russian_v1.0.zip"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games"
+      }
+    },
+    "G:\\games\\xenoblade 2 rus ex.7z": {
+      "0100E95004038000": [
+        "xenoblade 2 rus ex.7z"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games"
+      }
+    },
+    "G:\\games\\p5r_meloman_&_mognet_3.01.12_ns_console.zip": {
+      "01005CA01580E000": [
+        "p5r_meloman_&_mognet_3.01.12_ns_console.zip"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games"
+      }
+    },
+    "D:\\Downloads\\switch\\Persona 4 Golden [NSZ]": {
+      "010062B01525C000": [
+        "Russian Language Mod (3.06.2024)"
+      ],
+      "0000000000000000": []
+    },
+    "G:\\games\\0100a3301618e000.zip": {
+      "0100A3301618E000": [
+        "0100a3301618e000.zip"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games"
+      }
+    },
+    "G:\\games\\01003A3016190000.zip": {
+      "01003A3016190000": [
+        "01003A3016190000.zip"
+      ],
+      "0000000000000000": [],
+      "_source": {
+        "path": "G:\\games"
+      }
+    }
+  }
+}

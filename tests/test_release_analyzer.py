@@ -178,6 +178,8 @@ def test_addon_mods_inherit_the_main_mod_update_and_bare_tid_folders():
     main = opt(g, mod)
     assert addon.parent == main.key and main.parent is None
     assert default_choice(g) == {main.key}   # one main mod; add-ons stay off
+    save = opt(g, 'Addon - Gamesave')   # a console save, the mod's add-on
+    assert save.kind == 'save' and save.parent == main.key and save.files[0][1] == '@save/systemdata'
     assert plan(g, {addon.key}).conflicts     # an add-on without its mod
     both = plan(g, {main.key, addon.key})
     assert both.conflicts == [] and both.sd_files[-1][0] is addon   # add-on copied last

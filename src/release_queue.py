@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QApplication, QInputDialog, QProgressDialog
 
 from . import release_bundle
 from . import release_choice as rc
-from .release_analyzer import keep_parts, match_paths, scan_path, skip_for_preset
+from .release_analyzer import ARCHIVE_EXT, keep_parts, match_paths, scan_path, skip_for_preset
 from .release_dialog import ReleaseDialog
 from .dbi_protocol import TARGET_SD
 
@@ -64,8 +64,17 @@ def _apply(fm, folder: Path, rel, choice, source: Optional[dict] = None) -> None
         q.files[b].target = fm.file_targets[b.name] = TARGET_SD
 
 
+def _row(path: Path, base: Path) -> tuple:
+    """(queue row, source) of a release. A lone archive (a translation dropped next to the games)
+    is its own row, so two archives in one folder keep two rows; its files are in `base`."""
+    if path.is_file():
+        return path.resolve(), {'path': str(base.resolve())}
+    return base.resolve(), None
+
+
 def offer(fm, folder: Path) -> Optional[str]:
-    """Called for every dropped folder. None: a plain package folder, add it the old way."""
+    """Called for every dropped folder or translation archive. None: a plain package folder,
+    add it the old way."""
     try:
         base, rel = scan_path(folder)
     except OSError as e:
@@ -78,7 +87,8 @@ def offer(fm, folder: Path) -> Optional[str]:
         return SKIP
     if mode == ReleaseDialog.PLAIN:
         return PLAIN
-    _apply(fm, base.resolve(), rel, choice)
+    row, source = _row(folder, base)
+    _apply(fm, row, rel, choice, source)
     sd = rc.sd_file_count(rel, choice)
     if sd:
         fm.main_window.log('info', f'{folder.name}: {sd} file(s) for the microSD ({rc.summary(rel, choice)}); '
@@ -177,11 +187,12 @@ def restore(fm, data) -> None:
             add_game(fm, Path(source['path']), source['game'], saved)
             continue
         folder = Path(path_str)
-        if not folder.is_dir():
+        if not (folder.is_dir() or folder.is_file() and folder.suffix.lower() in ARCHIVE_EXT):
             continue
         try:
             base, rel = scan_path(folder)
         except OSError:
             continue
         if rc.is_smart(rel):
-            _apply(fm, base.resolve(), rel, rc.from_preset(rel, saved, ui_lang()))
+            row, source = _row(folder, base)
+            _apply(fm, row, rel, rc.from_preset(rel, saved, ui_lang()), source)

@@ -12,9 +12,12 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from . import release_choice as rc
-from .release_analyzer import Option, Release
+from .release_analyzer import CACHE_DST, SAVE_DST, Option, Release
 
 SUFFIX = '.kefir-sd.tar'
+# console saves: the Hub writes these into the game's save storages, not to the microSD
+SAVE_SUFFIX = {'cache': '.kefir-cache.tar', 'save': '.kefir-save.tar'}
+SAVE_BLOCK = 0x4000   # save file system block: each file takes whole blocks
 _BLOCK = 512
 
 
@@ -142,6 +145,20 @@ def _members(base: Path, o: Option) -> List[Tuple[str, object, int]]:
         rules = ''.join(f'{s}\t{d}\n' for s, d in archive_rules(o.files)).encode('utf-8')
         path = base / o.archive
         return [('.kefir/rules', rules, len(rules)), (f'.kefir/{path.name}', str(path), size(path))]
+    if o.kind == 'save':
+        return [(dst[len(SAVE_DST):], str(base / src), size(base / src)) for src, dst in o.files]
+    if o.kind == 'cache':
+        # '@cache/<index>/<path>' -> '<index>/<path>'; the Hub sizes each storage from .kefir/sizes first
+        files = sorted(((int(dst[len(CACHE_DST):].split('/', 1)[0]), dst[len(CACHE_DST):], base / src)
+                        for src, dst in o.files), key=lambda t: (t[0], t[1]))
+        need = {}
+        out = []
+        for idx, name, path in files:
+            n = size(path)
+            need[idx] = need.get(idx, 0) + -(-n // SAVE_BLOCK) * SAVE_BLOCK
+            out.append((name, str(path), n))
+        sizes = ''.join(f'{i}\t{need[i]}\n' for i in sorted(need)).encode('utf-8')
+        return [('.kefir/sizes', sizes, len(sizes))] + out
     return [(dst, str(base / src), size(base / src)) for src, dst in o.files]
 
 
@@ -152,10 +169,19 @@ def _safe(name: str) -> str:
 def bundles(rel: Release, choice: rc.Choice, base: Path) -> List[BundlePath]:
     """One bundle per chosen option, per game in copy order, then the shared options."""
     out = []
-    groups = [(g.name, g.options, choice.get(g.tid, set())) for g in rel.games]
-    groups.append(('Shared', rel.orphans, choice.get(rc.ORPHANS, set())))
-    for game, opts, chosen in groups:
+    groups = [(g.name, g.tid, g.options, choice.get(g.tid, set())) for g in rel.games]
+    groups.append(('Shared', None, rel.orphans, choice.get(rc.ORPHANS, set())))
+    for game, tid, opts, chosen in groups:
         for o in opts:
-            if o.key in chosen:
-                out.append(BundlePath(base / f'{_safe(game)} - {_safe(o.name)}{SUFFIX}', members=_members(base, o)))
+            if o.key not in chosen:
+                continue
+            suffix = SAVE_SUFFIX.get(o.kind)
+            if suffix:
+                if not tid:
+                    continue   # a save needs its game: no title id, nowhere to write it
+                # the id stays out of [brackets]: the Hub reads [<id>] as an installed package's id
+                name = f'{_safe(game)} - {_safe(o.name)} {tid:016X}{suffix}'
+            else:
+                name = f'{_safe(game)} - {_safe(o.name)}{SUFFIX}'
+            out.append(BundlePath(base / name, members=_members(base, o)))
     return out

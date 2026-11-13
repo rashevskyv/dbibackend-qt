@@ -17,6 +17,7 @@ from .widgets import (
 from .utility_functions import format_size
 from .folder_dialog import FolderModeDialog
 from . import release_queue
+from .release_analyzer import ARCHIVE_EXT
 from .queue_manager import (
     QueueManager, SUPPORTED_EXTENSIONS, STATUS_QUEUED,
     STATUS_PROCESS, STATUS_DONE, STATUS_FAILED, STATUS_SKIPPED
@@ -83,6 +84,13 @@ class FileManager:
             if path.is_file():
                 if self.is_supported_file(path):
                     added_files += self.queue.add_flat_files([path])
+                elif path.suffix.lower() in ARCHIVE_EXT:
+                    # a translation archive (atmosphere/..., <TID>/romfs): its files go to the microSD
+                    release = release_queue.offer(self, path)
+                    if release == release_queue.ADDED:
+                        added_folders += 1
+                    elif release is None:
+                        self.main_window.log('warning', f'{path.name}: no files for the console in this archive')
             elif path.is_dir():
                 release = release_queue.offer(self, path)
                 if release == release_queue.ADDED:
@@ -130,7 +138,7 @@ class FileManager:
         files, _ = QFileDialog.getOpenFileNames(
             self.main_window, "Select Files",
             self.main_window.config.get('last_file_directory', ''),
-            "Switch Files (*.nsp *.nsz *.xci *.xcz);;All Files (*)"
+            "Switch Files (*.nsp *.nsz *.xci *.xcz);;Translations (*.zip *.7z *.rar);;All Files (*)"
         )
         if files:
             self.main_window.config.set('last_file_directory', str(Path(files[0]).parent))

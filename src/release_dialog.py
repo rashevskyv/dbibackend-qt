@@ -16,7 +16,7 @@ from .release_analyzer import Option, Release
 
 KEY_ROLE = Qt.ItemDataRole.UserRole
 TID_ROLE = Qt.ItemDataRole.UserRole + 1
-KIND = {'port': 'Port', 'data': 'Port files', 'mod': 'Mod'}
+KIND = {'port': 'Port', 'data': 'Port files', 'mod': 'Mod', 'cache': 'Game cache', 'save': 'User save'}
 
 
 def _notes(o: Option, rel: Release, tid: int) -> str:
