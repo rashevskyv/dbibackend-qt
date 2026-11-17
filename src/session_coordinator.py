@@ -205,10 +205,9 @@ class SessionCoordinator:
             self.main_window.eta_label.setText('ETA: --:--:--')
 
     def _update_overall_files_label(self, completed: int, total_files: int):
-        display_idx = min(completed + 1, total_files) if total_files > 0 else 0
-        if completed >= total_files:
-            display_idx = total_files
-        self.main_window.overall_label.setText(f'{display_idx} / {total_files} files')
+        # finished files, not the index of the one in work: "21 / 21" with one file
+        # never sent read as "all done" after the console ended the session.
+        self.main_window.overall_label.setText(f'{min(completed, total_files)} / {total_files} files')
 
     def sync_usb_files(
         self, all_files: Dict[str, Path], checked_names: Set[str], targets: Optional[Dict[str, int]] = None

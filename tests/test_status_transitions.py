@@ -279,7 +279,7 @@ def main():
 
         sm.sync_usb_files(fake_usb.file_list, {f3}, None)
         assert sm.transfer_stats['total_files'] == 2, "total_files must adjust to completed (1) + planned (1)"
-        assert win.overall_label.text() == "2 / 2 files", "overall_label must reflect next index out of 2"
+        assert win.overall_label.text() == "1 / 2 files", "overall_label must count finished files, not the next index"
 
         # Deselect f3 as well
         sm.sync_usb_files(fake_usb.file_list, set(), None)
