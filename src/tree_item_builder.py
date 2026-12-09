@@ -127,6 +127,8 @@ def update_folder_aggregate_status(folder_item: QTreeWidgetItem):
     if total == 0:
         return
     statuses = [folder_item.child(i).data(4, Qt.ItemDataRole.UserRole) or 0 for i in range(total)]
+    # duplicate copies are not sent: the folder status follows the copies that are
+    statuses = [s for s in statuses if s != STATUS_CONFLICT] or [STATUS_CONFLICT]
     if all(s == STATUS_DONE for s in statuses):
         folder_item.setText(4, "✅ Done")
         folder_item.setForeground(4, QColor('#4CAF50'))
@@ -140,7 +142,7 @@ def update_folder_aggregate_status(folder_item: QTreeWidgetItem):
         folder_item.setForeground(4, QColor('#F44336'))
         folder_item.setData(4, Qt.ItemDataRole.UserRole, STATUS_FAILED)
     elif any(s == STATUS_CONFLICT for s in statuses):
-        folder_item.setText(4, "⚠️ Conflict")
+        folder_item.setText(4, "⧉ Duplicate")
         folder_item.setForeground(4, QColor('#FF9800'))
         folder_item.setData(4, Qt.ItemDataRole.UserRole, STATUS_CONFLICT)
     elif all(s == STATUS_SKIPPED for s in statuses):
@@ -214,10 +216,12 @@ def build_file_row(
     if rec.in_conflict:
         cb.setChecked(False)
         cb.setEnabled(False)
-        cb.setToolTip("Cannot select: duplicate filename conflict")
+        why = f"Duplicate: the copy at {rec.duplicate_of} is sent instead. Remove that row to send this one."
+        cb.setToolTip(why)
+        item.setToolTip(4, why)
         item.setData(0, CHECKED_ROLE, False)
         item.setData(0, IS_CONFLICT_ROLE, True)
-        item.setText(4, "⚠️ Name Conflict")
+        item.setText(4, "⧉ Duplicate")
         item.setForeground(4, QColor('#FF9800'))
         item.setData(4, Qt.ItemDataRole.UserRole, STATUS_CONFLICT)
     else:

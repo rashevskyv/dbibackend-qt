@@ -63,16 +63,11 @@ class USBHandler(QThread):
             except Exception:
                 continue
 
-        name_to_paths = {}
-        for fname, fpath, is_chk in raw_items:
-            name_to_paths.setdefault(fname, set()).add(fpath)
-
-        conflicts = {fname for fname, paths in name_to_paths.items() if len(paths) > 1}
-
+        # the console asks for files by name: the first copy of a name is served
         expanded_files = {}
         expanded_checked = set()
         for fname, fpath, is_chk in raw_items:
-            if fname in conflicts:
+            if fname in expanded_files:
                 continue
             expanded_files[fname] = fpath
             if is_chk:

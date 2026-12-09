@@ -120,7 +120,7 @@ class FileManager:
 
         conflicts = self.queue.recompute_conflicts()
         for cname in conflicts:
-            self.main_window.log('warning', f"Duplicate filename conflict: '{cname}'. Conflicting files cannot be transferred.")
+            self.main_window.log('warning', f"Same file name added twice: '{cname}'. The first copy is sent, the others are skipped.")
 
         self.update_file_list()
 

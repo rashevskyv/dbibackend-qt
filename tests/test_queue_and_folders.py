@@ -175,8 +175,8 @@ def test_duplicate_basename_conflict_prevention(monkeypatch):
         assert len(fm.queue.files) == 2
         assert "Duplicate.nsp" in fm.queue.conflicts
 
-        # Ambiguous file must NOT be in the transfer list
-        assert "Duplicate.nsp" not in fm.file_list
+        # The first copy (DirA) is sent; the DirB copy is a duplicate
+        assert fm.file_list["Duplicate.nsp"] == (dir_a / "Duplicate.nsp").resolve()
 
         tree = win.file_tree
         assert tree.topLevelItemCount() == 2
@@ -187,21 +187,20 @@ def test_duplicate_basename_conflict_prevention(monkeypatch):
         child_a = folder_a.child(0)
         child_b = folder_b.child(0)
 
-        assert child_a.data(0, IS_CONFLICT_ROLE) is True
+        assert not child_a.data(0, IS_CONFLICT_ROLE)
         assert child_b.data(0, IS_CONFLICT_ROLE) is True
-        assert "Conflict" in child_a.text(4)
-        assert "Conflict" in child_b.text(4)
+        assert child_a.text(4) == "Queued"
+        assert "Duplicate" in child_b.text(4)
+        assert folder_a.text(4) == "Queued"
 
-        # Checkboxes must be disabled to prevent ambiguous selection
-        cb_a = fm._checkbox_for(child_a)
-        cb_b = fm._checkbox_for(child_b)
-        assert cb_a.isEnabled() is False
-        assert cb_b.isEnabled() is False
+        # Only the duplicate copy is locked
+        assert fm._checkbox_for(child_a).isEnabled() is True
+        assert fm._checkbox_for(child_b).isEnabled() is False
 
         fm.on_target_changed(Path(child_a.data(5, FILE_PATH_ROLE)), 1)
         fm.on_target_changed(Path(child_b.data(5, FILE_PATH_ROLE)), 2)
 
-        # Now remove one of the duplicate items: conflict must resolve for the remaining one!
+        # Remove the sent copy: the other copy is sent now
         fm.remove_selected_items([child_a])
 
         assert "Duplicate.nsp" not in fm.queue.conflicts

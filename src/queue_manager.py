@@ -29,7 +29,8 @@ class FileRecord:
     checked: bool = True
     status: str = "Queued"
     status_code: int = STATUS_QUEUED
-    in_conflict: bool = False
+    in_conflict: bool = False   # another file with the same name is sent instead
+    duplicate_of: Optional[Path] = None
 
 
 @dataclass
@@ -166,30 +167,43 @@ class QueueManager:
 
     def recompute_conflicts(self) -> Set[str]:
         """
-        Detect base name collisions across all active files in the queue.
-        Marks conflicting files and returns the set of conflicting file names.
+        Resolve base name collisions: the console asks for files by name, so only one
+        file per name can be sent. The first existing copy in queue order is sent; the
+        other copies get in_conflict + duplicate_of (shown as duplicates, not sent).
+        Returns the set of names that had more than one copy.
         """
-        name_to_paths: Dict[str, Set[Path]] = {}
-        for path, rec in self.files.items():
-            name_to_paths.setdefault(rec.name, set()).add(path)
-
-        new_conflicts = {name for name, paths in name_to_paths.items() if len(paths) > 1}
-        self.conflicts = new_conflicts
-
-        for path, rec in self.files.items():
-            if rec.name in new_conflicts:
-                rec.in_conflict = True
+        ordered: List[Path] = []
+        for p in self.order:
+            if p in self.folders:
+                ordered += self.folders[p].files
             else:
-                if rec.in_conflict:
-                    rec.in_conflict = False
+                ordered.append(p)
+        seen = set(ordered)
+        ordered += [p for p in self.files if p not in seen]
+        # a copy that exists on disk wins over a missing one (stable sort keeps queue order)
+        ordered.sort(key=lambda p: not (p in self.files and self.files[p].path.exists()))
 
+        winner: Dict[str, Path] = {}
+        self.conflicts = set()
+        for p in ordered:
+            rec = self.files.get(p)
+            if rec is None:
+                continue
+            if rec.name in winner:
+                rec.in_conflict = True
+                rec.duplicate_of = winner[rec.name]
+                self.conflicts.add(rec.name)
+            else:
+                winner[rec.name] = p
+                rec.in_conflict = False
+                rec.duplicate_of = None
         return self.conflicts
 
     def get_transfer_file_list(self) -> Dict[str, Path]:
         """
-        Returns an ordered mapping of {name: path} for all valid, non-conflicting files.
+        Returns an ordered mapping of {name: path} for all valid, non-duplicate files.
         Order strictly follows self.order and folder hierarchy.
-        Conflicting / ambiguous files are strictly excluded from transfer.
+        Duplicate copies (in_conflict) are left out; their first copy is sent.
         """
         result: Dict[str, Path] = {}
         for p in self.order:

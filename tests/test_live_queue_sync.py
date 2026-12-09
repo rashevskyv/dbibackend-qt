@@ -292,10 +292,16 @@ def test_scenario_8_conflict_detection_and_active_protection():
         qm.add_flat_files([p1, p2])
         conflicts = qm.recompute_conflicts()
         assert "same_name.nsp" in conflicts
-        assert qm.files[p1.resolve()].in_conflict is True
+        # the first copy is sent, the second one is a duplicate
+        assert qm.files[p1.resolve()].in_conflict is False
         assert qm.files[p2.resolve()].in_conflict is True
-        # Transfer list excludes conflicts
-        assert "same_name.nsp" not in qm.get_transfer_file_list()
+        assert qm.files[p2.resolve()].duplicate_of == p1.resolve()
+        assert qm.get_transfer_file_list()["same_name.nsp"] == p1.resolve()
+        # a missing first copy loses to an existing second one
+        p1.unlink()
+        qm.recompute_conflicts()
+        assert qm.get_transfer_file_list()["same_name.nsp"] == p2.resolve()
+        p1.write_bytes(b'D1' * 50)
 
         # 8b: USBHandler active transfer protection: silent replacement blocked
         handler = create_handler({"same_name.nsp": p1}, {"same_name.nsp"})
