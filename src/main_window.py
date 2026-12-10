@@ -4,6 +4,7 @@ DBI Backend Qt - Main Window
 """
 
 import sys
+import time
 import base64
 from pathlib import Path
 from datetime import datetime
@@ -25,7 +26,7 @@ from .ui_manager import UIManager
 from .file_operations import FileManager
 from .server_operations import ServerManager
 from .utility_functions import format_time
-from .hibernation import countdown_step, user_idle_seconds
+from .hibernation import countdown_step, user_came_back, user_idle_seconds, RETRY_SECONDS
 from .usb_driver import DriverInstallThread, UDEV_RULE_PATH, windows_driver_missing
 
 
@@ -71,6 +72,8 @@ class MainWindow(QMainWindow):
         self.switch_storage_label = None
         self._hibernate_box = None
         self._hibernate_left = None
+        self._woke_at = None  # set once we hibernate the PC: waiting for a person to come back
+        self._last_check = 0.0
         self._inactivity_check_timer = QTimer(self)
         self._inactivity_check_timer.timeout.connect(self._check_inactivity)
         self._inactivity_check_timer.start(1000)
@@ -450,6 +453,7 @@ class MainWindow(QMainWindow):
 
     def on_hibernate_toggled(self, checked: bool):
         # not saved: every start begins with it off, so an overnight run is a choice made that day
+        self._woke_at = None
         if checked:
             self.server_manager.snooze_inactivity()
         self.log('info', f"Auto-hibernation {'enabled (5 min idle)' if checked else 'disabled'}")
@@ -458,6 +462,17 @@ class MainWindow(QMainWindow):
         """Every second: after 5 minutes without the console, offer hibernation."""
         if not (self.hibernate_checkbox and self.hibernate_checkbox.isChecked()):
             return
+        now = time.time()
+        if self._woke_at is not None:
+            if now - self._last_check > 30:  # this 1 s timer stood still: the PC slept
+                self._woke_at = now
+                self.log('info', f'The PC woke up (last input {user_idle_seconds()} s ago).')
+            self._last_check = now
+            if user_came_back(user_idle_seconds(), now - self._woke_at):
+                self._close_hibernation_box(None)
+                self.log('info', 'You are back at the PC.')
+                self.hibernate_checkbox.setChecked(False)
+                return
         box = getattr(self, '_hibernate_box', None)
         if box is not None and box.isVisible():
             handler = self.server_manager.get_active_handler()
@@ -471,6 +486,10 @@ class MainWindow(QMainWindow):
         inactivity_sec = self.server_manager.get_inactivity_seconds()
         if inactivity_sec is not None and inactivity_sec >= 300.0:  # 5 minutes
             self.log('warning', 'No client activity for 5 minutes. Preparing hibernation.')
+            self.offer_hibernation()
+        elif inactivity_sec is None and self._woke_at is not None and now - self._woke_at >= RETRY_SECONDS:
+            # the servers were stopped before sleeping, so there is no client to wait for
+            self.log('warning', 'The PC woke up and nobody is back. Preparing hibernation again.')
             self.offer_hibernation()
 
     def offer_hibernation(self):
@@ -544,6 +563,8 @@ class MainWindow(QMainWindow):
 
         import os
         if sys.platform == 'win32':
+            # the box stays ticked until a person is back: a PC that woke by itself sleeps again
+            self._woke_at = self._last_check = time.time()
             os.system("shutdown /h")
         else:
             self.log('error', 'Hibernation is only supported on Windows')

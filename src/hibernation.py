@@ -8,6 +8,8 @@ from typing import Optional, Tuple
 
 USER_AWAY_SECONDS = 120     # no mouse/keyboard input for this long = nobody at the PC
 COUNTDOWN_SECONDS = 180     # warning shown this long before hibernating by itself
+WAKE_SETTLE_SECONDS = 15    # input this soon after a wake is ignored: Windows may count the wake itself
+RETRY_SECONDS = 60          # awake this long after hibernating with nobody back = offer it again
 
 
 def user_idle_seconds() -> Optional[float]:
@@ -25,6 +27,11 @@ def user_idle_seconds() -> Optional[float]:
     get_tick = ctypes.windll.kernel32.GetTickCount
     get_tick.restype = ctypes.c_uint
     return ((get_tick() - info.dwTime) & 0xFFFFFFFF) / 1000.0  # both wrap after 49 days
+
+
+def user_came_back(user_idle: Optional[float], since_wake: float) -> bool:
+    """True when the mouse or keyboard was used after the PC settled from its last wake."""
+    return user_idle is not None and user_idle < since_wake - WAKE_SETTLE_SECONDS
 
 
 def countdown_step(user_idle: Optional[float], seconds_left: Optional[int]) -> Tuple[Optional[int], bool]:

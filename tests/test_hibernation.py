@@ -26,6 +26,74 @@ def test_checkbox_is_off_at_start():
     assert not win.hibernate_checkbox.isChecked()
 
 
+def _ticked_window(monkeypatch):
+    """A window with the box ticked, a fake clock and a fake mouse; run(n) = n seconds."""
+    commands = []
+    monkeypatch.setattr('os.system', commands.append)  # never the real shutdown
+    clock, idle = [1000.0], [999.0]
+    monkeypatch.setattr(mw.time, 'time', lambda: clock[0])
+    monkeypatch.setattr(mw, 'user_idle_seconds', lambda: idle[0])
+    win = mw.MainWindow()
+    win.hibernate_checkbox.setChecked(True)
+
+    def run(seconds):
+        for _ in range(seconds):
+            clock[0] += 1
+            idle[0] += 1
+            win._check_inactivity()
+
+    return win, run, clock, idle, commands
+
+
+def test_self_wake_after_a_console_session(monkeypatch):
+    win, run, clock, idle, commands = _ticked_window(monkeypatch)
+    session = win.server_manager.session          # the console finished and went quiet
+    session.session_active = session.has_communicated = True
+    session.manual_stop = False
+    session.last_activity_time = clock[0]
+
+    run(600)
+    assert len(commands) == 1
+    clock[0] += 3600                              # wakes by itself
+    run(400)
+    assert len(commands) >= 2
+    assert win.hibernate_checkbox.isChecked()
+
+
+def test_failed_hibernation_then_the_person_returns(monkeypatch):
+    win, run, _clock, idle, _commands = _ticked_window(monkeypatch)
+    win.execute_hibernation()                     # a driver blocks it: no sleep at all
+    run(30)
+    assert win.hibernate_checkbox.isChecked()
+    idle[0] = 0.0
+    run(1)
+    assert not win.hibernate_checkbox.isChecked()
+
+
+def test_checkbox_clears_only_when_a_person_is_back(monkeypatch):
+    win, run, clock, idle, commands = _ticked_window(monkeypatch)
+
+    win.execute_hibernation()
+    clock[0] += 3600                              # an hour asleep, then it wakes by itself
+    idle[0] = 0.0                                 # and Windows counts the wake as input
+    run(10)
+    assert win.hibernate_checkbox.isChecked()
+
+    run(400)                                      # nobody comes: it goes to sleep again
+    assert len(commands) == 2
+    assert win.hibernate_checkbox.isChecked()
+
+    clock[0] += 3600                              # a person wakes it and moves the mouse
+    idle[0] += 3600
+    run(30)
+    idle[0] = 0.0
+    run(1)
+    assert not win.hibernate_checkbox.isChecked()
+    assert win._hibernate_box is None
+    run(600)
+    assert len(commands) == 2                     # and it leaves the PC alone
+
+
 def test_box_follows_the_person(monkeypatch):
     win = mw.MainWindow()
     slept = []

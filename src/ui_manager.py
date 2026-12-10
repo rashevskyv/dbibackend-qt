@@ -384,7 +384,7 @@ class UIManager:
         stats_layout.addWidget(self.main_window.skip_mode_combo)
 
         self.main_window.hibernate_checkbox = QCheckBox('Hibernate PC when idle (5 min)')
-        self.main_window.hibernate_checkbox.setToolTip('After 5 minutes without the console: hibernates by itself (3 min warning) only when nobody uses the PC; otherwise asks. Off at every start.')
+        self.main_window.hibernate_checkbox.setToolTip('After 5 minutes without the console: hibernates by itself (3 min warning) only when nobody uses the PC; otherwise asks. Unticks itself when you are back after it hibernated the PC; a PC that woke by itself hibernates again. Off at every start.')
         self.main_window.hibernate_checkbox.setChecked(False)  # off at every start, on purpose
         self.main_window.hibernate_checkbox.toggled.connect(self.main_window.on_hibernate_toggled)
         stats_layout.addWidget(self.main_window.hibernate_checkbox)

@@ -28,7 +28,7 @@
 *   **Safe Log Rotation:** Existing session logs are rotated to `log.prev.txt` on launch, preventing loss of debug traces after unexpected crashes.
 
 ### 🌙 Smart User-Aware Auto-Hibernation
-*   **User-Aware Inactivity Guard:** When auto-hibernation is enabled, the system monitors physical mouse and keyboard inputs via Windows `GetLastInputInfo`. If someone is actively using the PC, the system will never hibernate automatically, presenting only a manual button. When the user is away, it displays a 3-minute warning countdown with taskbar notifications before safely putting the computer to sleep once transfers finish. Automatically snoozes if console traffic resumes.
+*   **User-Aware Inactivity Guard:** When auto-hibernation is enabled, the system monitors physical mouse and keyboard inputs via Windows `GetLastInputInfo`. If someone is actively using the PC, the system will never hibernate automatically, presenting only a manual button. When the user is away, it displays a 3-minute warning countdown with taskbar notifications before safely putting the computer to sleep once transfers finish. Automatically snoozes if console traffic resumes. After a hibernation the checkbox clears itself only when you use the mouse or keyboard again. If the PC wakes by itself, it hibernates again.
 
 ### 📡 Transfer Modes
 *   **USB Backend:** Direct installation via USB cable using the MTP/DBI protocol. High-speed and reliable. Supports only Switch game files (`.nsp`, `.nsz`, `.xci`, `.xcz`). Features unique byte-range interval tracking to avoid duplicating progress when ranges are re-requested.
