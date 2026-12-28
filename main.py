@@ -4,14 +4,17 @@ DBI Backend Qt - Main Entry Point
 Enhanced GUI for DBI file transfer to Nintendo Switch
 """
 
+import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent)) # Add parent directory of src to path
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from src.main_window import MainWindow
-from src.single_instance import SingleInstanceManager
+from src import sd_engine as eng
+from src.instances import Instance, pid_alive
+from src.single_instance import SingleInstanceManager, forward_files
 
 
 def main():
@@ -23,21 +26,23 @@ def main():
     app.setApplicationName('DBI Backend Qt')
     app.setOrganizationName('DBI Backend')
 
-    # Setup single instance manager
-    instance_manager = SingleInstanceManager()
-
-    # Try to start as primary instance
-    args = sys.argv[1:] if len(sys.argv) > 1 else None
-    if not instance_manager.try_start(args):
-        # Another instance is running, we sent the files and can exit
-        print("Another instance is already running. Files sent to existing instance.")
+    # Starting the program always opens a new window. Files given as arguments (a double-click on a
+    # package or a preset) go to the window that was active last; a new window opens only if none takes them.
+    args = sys.argv[1:] or None
+    if args and forward_files(args):
+        print("Files sent to the window that was active last.")
         sys.exit(0)
 
-    # Create main window
-    window = MainWindow()
+    instance = Instance()
+    instance_manager = SingleInstanceManager(instance)
+    instance_manager.start()
 
-    # Connect instance manager to window
+    window = MainWindow()
+    window.attach_instance(instance)
     instance_manager.message_received.connect(window.handle_external_files)
+    app.applicationStateChanged.connect(
+        lambda state: state == Qt.ApplicationState.ApplicationActive and instance.touch())
+    instance.touch()
 
     # Process command line arguments (for "Send to" integration)
     if args:
@@ -47,7 +52,9 @@ def main():
     QTimer.singleShot(0, window.offer_resume)
 
     # Cleanup on exit
+    eng.sweep_probe_dirs(pid_alive)                 # probe folders of windows that crashed
     app.aboutToQuit.connect(instance_manager.cleanup)
+    app.aboutToQuit.connect(lambda: shutil.rmtree(eng.probe_dir(), ignore_errors=True))
 
     sys.exit(app.exec())
 

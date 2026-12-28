@@ -236,8 +236,9 @@ class SessionCoordinator:
 
     def on_progress_updated(
         self, filename: str, transferred: int, speed: float, total_req_size: int,
-        num_files: int, cur_bytes: int, cur_size: int, _unused: int
+        num_files: int, cur_bytes: int, cur_size: int, _unused: int, eta_speed: Optional[float] = None
     ):
+        """`speed` is shown; the ETA uses `eta_speed` (an average) when it is given."""
         self.main_window.current_file_label.setText(filename)
 
         if self.current_processing_file != filename:
@@ -255,7 +256,9 @@ class SessionCoordinator:
             self.main_window.current_progress.setValue(0)
             self.main_window.current_progress.setFormat('Starting...')
 
-        self.last_speed = speed
+        if eta_speed is None:
+            eta_speed = speed
+        self.last_speed = eta_speed   # sync_usb_files recomputes the ETA from it
         self.main_window.speed_label.setText(f'Speed: {speed:.1f} MB/s')
 
         if not self.server_manager.usb_handler and num_files > self.transfer_stats['total_files']:
@@ -264,7 +267,7 @@ class SessionCoordinator:
         completed = self.transfer_stats['completed_files'] + self.transfer_stats['skipped_files']
         total_files = self.transfer_stats['total_files']
 
-        self._update_overall_progress_ui(transferred, total_req_size, speed, completed, total_files, cur_bytes, cur_size)
+        self._update_overall_progress_ui(transferred, total_req_size, eta_speed, completed, total_files, cur_bytes, cur_size)
         self._update_overall_files_label(completed, total_files)
 
         if getattr(self.main_window, 'storage_bars', None):
@@ -300,7 +303,7 @@ class SessionCoordinator:
         else:
             self.main_window.file_tree.viewport().update()
 
-    def on_transfer_complete(self, filename: str):
+    def on_transfer_complete(self, filename: str, file_size: Optional[int] = None):
         self._unmark_skipped(filename)
 
         if filename not in self.completed_files_set:
@@ -323,7 +326,7 @@ class SessionCoordinator:
                     w.update()
 
         path = self.main_window.file_manager.file_list.get(filename)
-        fsize = path.stat().st_size if path and path.exists() else 0
+        fsize = file_size if file_size is not None else (path.stat().st_size if path and path.exists() else 0)
         tracker = self.active_tracker()
         if fsize == 0 and tracker:
             fsize = tracker.get_file_size(filename)

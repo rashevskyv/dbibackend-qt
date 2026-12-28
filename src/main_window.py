@@ -6,14 +6,16 @@ DBI Backend Qt - Main Window
 import sys
 import time
 import base64
+from concurrent.futures import ThreadPoolExecutor
+from html import escape
 from pathlib import Path
 from datetime import datetime
 
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QMessageBox, QMenu, QApplication
+    QMessageBox, QMenu, QApplication, QFileDialog, QInputDialog
 )
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QAction, QIcon, QKeySequence, QShortcut
 
 from . import __version__
@@ -28,10 +30,19 @@ from .server_operations import ServerManager
 from .utility_functions import format_time
 from .hibernation import countdown_step, user_came_back, user_idle_seconds, RETRY_SECONDS
 from .usb_driver import DriverInstallThread, UDEV_RULE_PATH, windows_driver_missing
+from . import sd_engine as eng
+from .sd_panel import SdMode
+from .update_share_dialog import send_update_file
+from .mcp_server import McpServer
+from .mcp_tools import MainThreadDispatcher, build_tools
 
 
 class MainWindow(QMainWindow):
     """Main application window with enhanced UI"""
+
+    instance = None            # instances.Instance once main.py attached it (None in tests)
+    _base_title = ''
+    sending_update = False     # the "Send update to Switch 2" window is open
 
     def __init__(self):
         super().__init__()
@@ -54,8 +65,6 @@ class MainWindow(QMainWindow):
         self.server_label = None
         
         self.mode_switch = None
-        self.usb_label = None
-        self.http_label = None
         
         self.ip_label = None
         self.current_file_label = None
@@ -79,8 +88,13 @@ class MainWindow(QMainWindow):
         self._inactivity_check_timer.start(1000)
         
         self.taskbar_manager = None
-            
+        self.sd = None          # SdMode, created once the UI exists
+        self.mcp = None         # McpServer while enabled
+        self._mcp_dispatch = None
+        self._log_writer = None
+
         self.init_ui()
+        self.sd = SdMode(self)
         
         self.apply_theme(self.config.get('theme', 'auto'))
         QApplication.styleHints().colorSchemeChanged.connect(self.on_system_theme_changed)
@@ -103,6 +117,8 @@ class MainWindow(QMainWindow):
             return
         self.server_manager.reconnect_timer.timeout.connect(self.server_manager.check_connection)
         self.server_manager.reconnect_timer.start(2000)
+        if self.config.get('mcp_enabled', False):
+            self.start_mcp()
         if windows_driver_missing():
             QTimer.singleShot(500, lambda: self.offer_usb_driver_install('no_driver'))
 
@@ -111,16 +127,62 @@ class MainWindow(QMainWindow):
         Autosave starts only after this, so an empty start-up list never overwrites it.
         Called by main.py, not __init__, so tests never touch the real resume.dbi."""
         pm = self.file_manager.preset_manager
-        left = 0 if self.file_manager.file_list else pm.pending_resume_count()  # files from Send to / CLI win
-        if left and QMessageBox.question(
-            self, 'Resume',
-            f'The last queue did not finish: {left} file(s) are not installed yet.\n\nRestore that queue?',
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
-        ) == QMessageBox.StandardButton.Yes:
-            pm.load_preset(pm.resume_path)
-            self.log('info', f'Restored unfinished queue: {left} file(s) left. Start the USB server or connect the console.')
+        # own file first, then the file of a window that crashed (its slot is free); a live window's file is never offered
+        orphans = self.instance.orphan_resume_files(pm.resume_path.parent) if self.instance else []
+        for source in [pm.resume_path, *orphans]:
+            if self.file_manager.file_list:      # files from Send to / CLI win
+                break
+            left = pm.pending_resume_count(source)
+            if left and QMessageBox.question(
+                self, 'Resume',
+                f'The last queue did not finish: {left} file(s) are not installed yet.\n\nRestore that queue?',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes,
+            ) == QMessageBox.StandardButton.Yes:
+                pm.load_preset(source)
+                self.log('info', f'Restored unfinished queue: {left} file(s) left. Start the USB server or connect the console.')
+                if source != pm.resume_path:
+                    source.unlink(missing_ok=True)      # it is ours now (mirrored to our own file)
+                break
+            if source != pm.resume_path:
+                source.unlink(missing_ok=True)          # offered once
         self._autosave_timer.start(5000)
+
+    # --- several windows at once ---
+    def attach_instance(self, instance):
+        """Called by main.py: this window's slot number, registry entry and resume file."""
+        self.instance = instance
+        self.file_manager.preset_manager.slot = instance.slot
+        if instance.slot > 1:                    # do not open exactly on top of the other windows
+            self.move(self.pos() + QPoint(32, 32) * (instance.slot - 1))
+        if self.mcp is not None:
+            instance.publish(mcp_port=self.mcp.port)
+        self.refresh_title()
+
+    def instance_tag(self) -> str:
+        """#2 (and the card in SD mode): tells the windows apart in the task bar."""
+        if self.instance is None:
+            return ''
+        tag = f'#{self.instance.slot}'
+        try:
+            if self.mode_switch.mode() == 'sd' and self.sd is not None and self.sd.panel.selected_card():
+                tag += f' {self.sd.panel.selected_card()}'
+        except (AttributeError, RuntimeError):
+            pass
+        return tag
+
+    def setWindowTitle(self, title: str):
+        self._base_title = title
+        tag = self.instance_tag()
+        super().setWindowTitle(f'{title}  [{tag}]' if tag else title)
+
+    def refresh_title(self):
+        self.setWindowTitle(self._base_title)
+
+    def refuse(self, title: str, text: str):
+        """A resource (card, USB cable, port) is held by another window: log it and tell the person."""
+        self.log('error', text)
+        QMessageBox.warning(self, title, text)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -209,22 +271,14 @@ class MainWindow(QMainWindow):
             }}
         '''
 
-    def on_mode_switched(self, checked):
-        # Checked = HTTP, Unchecked = USB
-        if checked: # HTTP Mode
-            self.server_label.setText("Start HTTP")
-            self.connection_status.setText("🌐 HTTP Mode")
-            self.usb_label.setStyleSheet("color: gray;")
-            self.http_label.setStyleSheet("font-weight: bold; color: #2196F3;")
-            self.start_server_btn.setStyleSheet(self._get_btn_style("#2196F3", "#1976D2"))
-            
-        else: # USB Mode
-            self.server_label.setText("Start USB")
-            self.connection_status.setText("🔴 Not connected")
-            self.usb_label.setStyleSheet("font-weight: bold; color: #4CAF50;")
-            self.http_label.setStyleSheet("color: gray;")
-            self.start_server_btn.setStyleSheet(self._get_btn_style("#4CAF50", "#45a049"))
-        
+    MODE_STATUS = {'usb': '🔴 Not connected', 'http': '🌐 HTTP Mode', 'ftp': '🌐 FTP Mode', 'sd': '💾 SD card in this PC'}
+
+    def on_mode_switched(self, mode):
+        self.connection_status.setText(self.MODE_STATUS.get(mode, ''))
+        self.server_manager._set_server_ui_state(False)    # button colour and label of the new mode
+        self.sd.apply_mode(mode)
+        self.refresh_title()
+
         # Reset progress bars and visuals on mode switch
         self.file_manager.handle_server_stop()
 
@@ -280,6 +334,13 @@ class MainWindow(QMainWindow):
             act_release = menu.addAction("Choose What to Install...")
             act_release.triggered.connect(lambda: release_queue.edit(self.file_manager, folder))
 
+        if len(self.file_tree.selectedItems()) == 1 and item and not folder:
+            path = Path(item.data(5, FILE_PATH_ROLE) or '')
+            if path.suffix.lower() == '.nsp':
+                menu.addSeparator()
+                act_send = menu.addAction("Send Update to Switch 2 (Wi-Fi)...")
+                act_send.triggered.connect(lambda: self.send_update_to_switch2(path))
+
         menu.addSeparator()
         act_next = menu.addAction("Set as Next in Queue")
         act_next.triggered.connect(self.move_selected_next)
@@ -293,6 +354,19 @@ class MainWindow(QMainWindow):
         remove_action.triggered.connect(self.remove_selected_files)
         menu.addAction(remove_action)
         menu.exec(self.file_tree.viewport().mapToGlobal(position))
+
+    def send_update_to_switch2(self, path=None):
+        """Sends one game update over the network; without `path` the user picks the file."""
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, 'Choose a game update', '',
+                                                  'Game update (*.nsp)')
+        if not path:
+            return
+        self.sending_update = True
+        try:
+            send_update_file(Path(path), self, self.log)
+        finally:
+            self.sending_update = False
 
     def remove_selected_files(self):
         selected = self.file_tree.selectedItems()
@@ -315,15 +389,19 @@ class MainWindow(QMainWindow):
         print(f"[{t}] [{level.upper()}] {message}") # Console logging
         c = {'debug':'#9E9E9E','info':'#2196F3','success':'#4CAF50','warning':'#FF9800','error':'#F44336'}.get(level,'#000')
         i = {'debug':'🔍','info':'ℹ️','success':'✓','warning':'⚠','error':'✗'}.get(level,'')
-        self.log_text.append(f'<span style="color:{c};">[{t}] {i} {message}</span>')
+        display = escape(str(message)).replace('\n', '<br>')
+        self.log_text.append(f'<span style="color:{c};">[{t}] {i} {display}</span>')
         if self.log_text.document().lineCount() > 1000:
              self.log_text.setPlainText(self.log_text.toPlainText()[-5000:])
-        if not self.log_path:
-            return
+        if self._log_writer is not None:
+            self._log_writer.submit(self._append_log, self.log_path, f"[{t}] [{level.upper()}] {message}\n")
+
+    @staticmethod
+    def _append_log(path, line):
         try:
-            with open(self.log_path, 'a', encoding='utf-8') as f:
-                f.write(f"[{t}] [{level.upper()}] {message}\n")
-        except:
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(line)
+        except OSError:
             pass
 
     def clear_log(self): self.log_text.clear()
@@ -462,6 +540,11 @@ class MainWindow(QMainWindow):
         """Every second: after 5 minutes without the console, offer hibernation."""
         if not (self.hibernate_checkbox and self.hibernate_checkbox.isChecked()):
             return
+        if self.sd.ctl.busy or self.sending_update:     # a card job is activity: the 5 minutes start after it has ended
+            if self._hibernate_box is not None:
+                self._close_hibernation_box(None)
+            self.server_manager.snooze_inactivity()
+            return
         now = time.time()
         if self._woke_at is not None:
             if now - self._last_check > 30:  # this 1 s timer stood still: the PC slept
@@ -549,6 +632,9 @@ class MainWindow(QMainWindow):
             self.log('info', 'PC Hibernation cancelled by user.')
 
     def execute_hibernation(self):
+        if self.sd.ctl.busy:
+            self.log('warning', 'Not hibernating: a card job is running.')
+            return
         self.log('warning', 'Putting PC into hibernation now...')
         # Safely stop any running servers before hibernation
         try:
@@ -569,16 +655,124 @@ class MainWindow(QMainWindow):
         else:
             self.log('error', 'Hibernation is only supported on Windows')
 
+    # --- SD card engine and MCP settings (Tools menu) ---
+    def choose_sd_engine(self):
+        if self.sd.ctl.busy or self.sd.panel._scan is not None:
+            self.statusBar.showMessage('Wait for the operation on the SD card in this PC to finish.', 5000)
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, 'SD card in this PC – nxsd engine', self.config.get('sd_engine_path', '') or '', 'nxsd (nxsd.exe nxsd);;All Files (*)')
+        if path:
+            self.config.set('sd_engine_path', path)
+            self.sd.panel.engine_path = path
+            self.sd.panel.engine_label.clear()
+            self.sd.panel.refresh_cards()
+
+    def set_sd_work_dir(self, folder: str) -> str:
+        """Save the work folder; returns an error text, or '' when it was saved. Empty = the default."""
+        if folder:
+            here = Path(folder).absolute()
+            if any(eng.is_card_root(p, self.sd.ctl.keys) for p in (here, *here.parents)):
+                return 'The work folder cannot be on the SD card.'
+            if not here.is_dir():
+                return 'The work folder does not exist.'
+        self.config.set('sd_work_dir', folder)
+        return ''
+
+    def choose_sd_work_dir(self):
+        if self.sd.ctl.busy:
+            self.statusBar.showMessage('Wait for the operation on the SD card in this PC to finish.', 5000)
+            return
+        folder = QFileDialog.getExistingDirectory(
+            self, 'SD card in this PC – folder for the work data (empty disk space of 100 GB or more)',
+            self.config.get('sd_work_dir', '') or '')
+        if folder:
+            error = self.set_sd_work_dir(folder)
+            if error:
+                QMessageBox.warning(self, 'SD card in this PC', error)
+
+    def start_mcp(self):
+        """Serve MCP on 127.0.0.1:<port>/mcp. Tool calls are handed to this (main) thread."""
+        self.stop_mcp()
+        self._mcp_dispatch = self._mcp_dispatch or MainThreadDispatcher()
+        port = self.mcp_port()
+        server = McpServer(build_tools(self, self._mcp_dispatch), self._mcp_dispatch,
+                           port=port, version=__version__)
+        try:
+            server.start_first_free()       # the first window keeps the chosen port, the next ones take the next free ports
+        except OSError as e:
+            self.log('error', f'MCP server could not start on port {port}: {e}')
+            self.mcp_action.setChecked(False)
+            return
+        self.mcp = server
+        if server.port != port:
+            self.log('info', f'MCP port {port} is taken by another window: using {server.port}')
+        if self.instance is not None:
+            self.instance.publish(mcp_port=server.port)
+        self.mcp_status.setText(f'MCP: {server.url}')
+        self.log('info', f'MCP server listening on {server.url} (loopback only, no authentication)')
+
+    def stop_mcp(self):
+        if self.mcp is not None:
+            self.mcp.stop()
+            self.mcp = None
+            if self.instance is not None:
+                self.instance.publish(mcp_port=0)
+            self.mcp_status.setText('')
+            self.log('info', 'MCP server stopped')
+
+    def on_mcp_toggled(self, on: bool):
+        self.config.set('mcp_enabled', on)
+        if on and self.mcp is None:
+            self.start_mcp()
+        elif not on:
+            self.stop_mcp()
+
+    def choose_mcp_port(self):
+        port, ok = QInputDialog.getInt(self, 'MCP port', 'Port (127.0.0.1 only):',
+                                       self.mcp_port(), 1024, 65535)
+        if ok:
+            self.config.set('mcp_port', port)
+            if self.mcp is not None:
+                self.start_mcp()
+
+    def mcp_port(self):
+        port = self.config.get('mcp_port')
+        return port if type(port) is int and 1024 <= port <= 65535 else 57332
+
+    def on_mcp_allow_write_toggled(self, on: bool):
+        if on and QMessageBox.question(
+            self, 'MCP',
+            'Let MCP clients install, restore and empty trash on the SD card in this PC without asking you?\n\n'
+            'Any program on this PC can reach the MCP server (no authentication).',
+        ) != QMessageBox.StandardButton.Yes:
+            self.mcp_write_action.blockSignals(True)
+            self.mcp_write_action.setChecked(False)
+            self.mcp_write_action.blockSignals(False)
+            return
+        self.config.set('mcp_allow_card_write', on)
+
     def closeEvent(self, e):
-        if self.server_manager.usb_handler and self.server_manager.usb_handler.is_running:
-            if QMessageBox.question(self, 'Confirm', 'Server running. Exit?') == QMessageBox.StandardButton.No:
-                e.ignore(); return
+        usb = self.server_manager.usb_handler
+        if usb and usb.is_running:
+            if QMessageBox.question(self, 'Confirm', 'Server running. Exit?') != QMessageBox.StandardButton.Yes:
+                e.ignore()
+                return
+        if self.sd is not None and not self.sd.can_close():
+            e.ignore(); return
+        if usb and usb.is_running:
             self.server_manager.stop_usb_server()
         if self.server_manager.http_handler and self.server_manager.http_handler.is_running:
             self.server_manager.stop_http_server()
-        
+        if self.server_manager.ftp_handler and self.server_manager.ftp_handler.is_running:
+            self.server_manager.stop_ftp_server()
+        self.stop_mcp()
+        if self._log_writer is not None:
+            writer, self._log_writer = self._log_writer, None
+            writer.shutdown(wait=False)
+
         self.config.set('window_geometry', base64.b64encode(self.saveGeometry()).decode('utf-8'))
-        self.config.set('splitter_sizes', self.splitter.sizes())
+        self.config.set('splitter_sizes', self.sd.other_sizes or self.splitter.sizes())
         self.config.set('file_tree_zoom', self.file_tree.zoom_level)
         self.config.save()
         e.accept()
@@ -590,6 +784,7 @@ class MainWindow(QMainWindow):
         if 'pytest' in sys.modules:
             return
         self.log_path = 'log.txt'
+        self._log_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix='app-log')
         try:
             # keep the previous run: after a crash or a reboot it is the only record
             if Path(self.log_path).exists():

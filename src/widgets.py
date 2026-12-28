@@ -6,12 +6,12 @@ from PyQt6.QtWidgets import (
     QTreeWidget, QTreeWidgetItem, QSplitterHandle, QSplitter,
     QStyledItemDelegate, QCheckBox, QProgressBar, QWidget,
     QDialog, QVBoxLayout, QLabel, QPushButton, QHBoxLayout,
-    QHeaderView, QAbstractItemView, QApplication, QFrame
+    QHeaderView, QAbstractItemView, QApplication, QFrame, QSizePolicy, QToolTip
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QRectF, QRect, QMimeData, QPoint, QTimer
+from PyQt6.QtCore import Qt, pyqtSignal, QRectF, QRect, QMimeData, QPoint, QTimer, QEvent, QSize
 from PyQt6.QtGui import (
     QColor, QPainter, QBrush, QWheelEvent, QLinearGradient,
-    QDrag, QPixmap, QPalette
+    QDrag, QPixmap, QPalette, QFontMetrics, QPen
 )
 from .queue_manager import STATUS_PROCESS, STATUS_DONE
 
@@ -23,6 +23,12 @@ CHECKED_ROLE = Qt.ItemDataRole.UserRole + 1
 IS_FOLDER_ROLE = Qt.ItemDataRole.UserRole + 2
 FILE_PATH_ROLE = Qt.ItemDataRole.UserRole + 3
 IS_CONFLICT_ROLE = Qt.ItemDataRole.UserRole + 4
+LABEL_ROLE = Qt.ItemDataRole.UserRole + 5      # shown instead of the text; text(1) stays the key of the queue
+
+
+def row_label(item) -> str:
+    """The name of a row for people."""
+    return item.data(1, LABEL_ROLE) or item.text(1)
 
 
 class FileTreeWidgetItem(QTreeWidgetItem):
@@ -205,7 +211,7 @@ class ZoomableTreeWidget(QTreeWidget):
         pct = delegate.progress_data.get(name, 0) if delegate else 0
         combo = self.itemWidget(item, 3)
         target = combo.currentText() if combo is not None and hasattr(combo, 'currentText') else ''
-        self.active_banner.setText(f'🔄  {name}   →  {target}   {pct}%')
+        self.active_banner.setText(f'🔄  {row_label(item)}   →  {target}   {pct}%')
         p = max(0.001, min(0.998, pct / 100))
         base = self.palette().color(QPalette.ColorRole.Base).name()
         text = self.palette().color(QPalette.ColorRole.Text).name()
@@ -279,7 +285,7 @@ class ZoomableTreeWidget(QTreeWidget):
         font = painter.font()
         font.setPointSize(9)
         painter.setFont(font)
-        elided = painter.fontMetrics().elidedText(item.text(1), Qt.TextElideMode.ElideMiddle, 150)
+        elided = painter.fontMetrics().elidedText(row_label(item), Qt.TextElideMode.ElideMiddle, 150)
         painter.drawText(8, 16, elided)
         painter.end()
 
@@ -439,6 +445,17 @@ class ProgressDelegate(QStyledItemDelegate):
     def clear_all(self): self.progress_data.clear(); self.skipped_files.clear()
     def set_theme_color(self, hex_color: str): c = QColor(hex_color); c.setAlpha(60); self.progress_color = c
 
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        label = index.data(LABEL_ROLE)
+        if label:
+            option.text = label
+        if index.column() == 4 and (index.data(Qt.ItemDataRole.UserRole) or 0) == 0:
+            item = self.tree_widget.itemFromIndex(index)
+            fm = getattr(self.tree_widget, 'file_manager', None)
+            if item and fm and not fm.is_item_checked(item):
+                option.text = 'Not selected'
+
     def paint(self, painter, option, index):
         item = self.tree_widget.itemFromIndex(index)
         if item:
@@ -515,22 +532,54 @@ class AnimatedProgressBar(QProgressBar):
 
 
 class ModeSwitch(QWidget):
-    """Three-position transfer mode switch: USB, HTTP, FTP."""
+    """Segmented transfer mode selector."""
 
     modeChanged = pyqtSignal(str)
 
-    MODES = ("usb", "http", "ftp")
+    MODES = ("usb", "http", "ftp", "sd")
+    LABELS = ("USB", "HTTP", "FTP", "SD in PC")
+    TOOLTIPS = (
+        "Send games to the Switch over a USB cable",
+        "Send games to the Switch over the network (HTTP)",
+        "Send games to the Switch over the network (FTP)",
+        "Install games straight onto the Switch SD card inserted in this PC. "
+        "The console is not needed. Works with emuMMC.",
+    )
     COLORS = {
         "usb": QColor("#4CAF50"),
         "http": QColor("#2196F3"),
         "ftp": QColor("#FFC107"),
+        "sd": QColor("#9C27B0"),
     }
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(78, 24)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMouseTracking(True)
+        self._hover = -1
         self._mode_index = 0
+
+    def _metrics(self):
+        font = self.font()
+        font.setBold(True)
+        fm = QFontMetrics(font, self)
+        short = max(fm.horizontalAdvance(text) for text in self.LABELS[:3]) + 20
+        return short, fm.horizontalAdvance(self.LABELS[3]) + 20, fm.height() + 12
+
+    def sizeHint(self):
+        short, long, height = self._metrics()
+        return QSize(3 * short + long, height)
+
+    def segmentRect(self, index):
+        short, long, _ = self._metrics()
+        width = self.width() * short // (3 * short + long)
+        left = index * width
+        return QRect(left, 0, self.width() - left if index == 3 else width, self.height())
+
+    def _segment_at(self, pos):
+        return next((i for i in range(len(self.MODES)) if self.segmentRect(i).contains(pos)), -1)
 
     def mode(self) -> str:
         return self.MODES[self._mode_index]
@@ -549,9 +598,28 @@ class ModeSwitch(QWidget):
         self.modeChanged.emit(self.mode())
 
     def mousePressEvent(self, event):
-        section_width = self.width() / len(self.MODES)
-        self.setModeIndex(int(event.position().x() / section_width))
-        event.accept()
+        index = self._segment_at(event.pos())
+        if event.button() == Qt.MouseButton.LeftButton and index >= 0:
+            self.setModeIndex(index)
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        self._hover = self._segment_at(event.pos())
+        self.update()
+
+    def leaveEvent(self, event):
+        self._hover = -1
+        self.update()
+
+    def event(self, event):
+        if event.type() == QEvent.Type.ToolTip:
+            index = self._segment_at(event.pos())
+            if index >= 0 and self.isEnabled():
+                QToolTip.showText(event.globalPos(), self.TOOLTIPS[index], self, self.segmentRect(index))
+            return True
+        return super().event(event)
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_A):
@@ -568,20 +636,32 @@ class ModeSwitch(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        rect = self.rect()
-        track_color = QColor("#D0D0D0")
-        if self.palette().text().color().lightness() > 128:
-            track_color = QColor("#3A3A3A")
-
+        if not self.isEnabled():
+            painter.setOpacity(0.5)
+        text = self.palette().windowText().color()
+        tint = QColor(text)
+        tint.setAlpha(30)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(track_color)
-        painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), 12, 12)
+        painter.setBrush(tint)
+        painter.drawRoundedRect(self.rect(), 7, 7)
+        contrast = Qt.GlobalColor.white if self.mode() == "sd" else Qt.GlobalColor.black
+        for i, label in enumerate(self.LABELS):
+            rect = self.segmentRect(i).adjusted(2, 2, -2, -2)
+            selected = i == self._mode_index
+            if selected or (self.isEnabled() and i == self._hover):
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(self.COLORS[self.mode()] if selected else tint)
+                painter.drawRoundedRect(rect, 5, 5)
+            font = self.font()
+            font.setBold(selected)
+            painter.setFont(font)
+            painter.setPen(contrast if selected else text)
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
+            if selected and self.hasFocus():
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(contrast, 1, Qt.PenStyle.DashLine))
+                painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), 3, 3)
 
-        section_width = self.width() / len(self.MODES)
-        x = int(self._mode_index * section_width) + 2
-        handle_rect = QRect(x, 2, int(section_width) - 4, self.height() - 4)
-        painter.setBrush(self.COLORS[self.mode()])
-        painter.drawRoundedRect(handle_rect, 9, 9)
 
 class MissingFileDialog(QDialog):
     """Dialog shown when a file from a preset is missing"""

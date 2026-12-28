@@ -76,7 +76,7 @@ def make_seq_write(returns):
 
 
 def main():
-    QCoreApplication([])
+    app = QCoreApplication.instance() or QCoreApplication([])
     chunk_1mib = 1048576
     cases = [
         ("successful_transfer", b'X' * 200000, 200000, None, True, None, 200000, 1),
@@ -181,3 +181,40 @@ def test_header_read_of_unticked_file_keeps_overall_total():
 
 if __name__ == '__main__':
     main()
+
+
+def test_eta_average_leaves_out_a_long_wait(monkeypatch):
+    """The 8th signal value (ETA speed) is bytes / install time; a pause of the console is not install time."""
+    from src import usb_handler as uh_mod
+    app = QCoreApplication.instance() or QCoreApplication([])
+    clock = [1000.0]
+
+    def fake_time():
+        clock[0] += 0.1
+        return clock[0]
+
+    monkeypatch.setattr(uh_mod.time, 'time', fake_time)
+    monkeypatch.setattr(uh_mod.dbi_protocol, 'BUFFER_SEGMENT_DATA_SIZE', 4096)
+    half = 4096 * 100
+    with tempfile.NamedTemporaryFile(delete=False, suffix='.nsp') as tmp:
+        tmp.write(b'X' * 2 * half)
+        tmp_path = Path(tmp.name)
+    handler = USBHandler({tmp_path.name: tmp_path})
+    handler.is_running = True
+    got = []
+    handler.progress_updated.connect(lambda *a: got.append(a))
+    try:
+        for offset in (0, half):
+            header = struct.pack('<IQ4x', half, offset) + tmp_path.name.encode('utf-8')
+            handler.in_ep = FakeInEp([header, b'\x00' * 16])
+            handler.out_ep = FakeOutEp()
+            handler.process_file_range_command(len(header))
+            clock[0] += 600                       # the console waits in its menu
+    finally:
+        if handler.cached_file_handle:
+            handler.cached_file_handle.close()
+        tmp_path.unlink()
+    span = clock[0] - 600 - handler.transfer_start_time     # from the first request to the end of the last chunk
+    average = got[-1][7]
+    assert average > 5 * (2 * half / span / 1048576)          # the 600 s wait would make it 16 times slower
+    assert abs(average - 2 * half / (span - 600) / 1048576) < 0.05 * average

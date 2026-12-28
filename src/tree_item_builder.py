@@ -13,7 +13,7 @@ from PyQt6.QtGui import QColor, QIcon
 
 from .widgets import (
     FileTreeWidgetItem, CHECKED_ROLE, IS_FOLDER_ROLE,
-    FILE_PATH_ROLE, IS_CONFLICT_ROLE
+    FILE_PATH_ROLE, IS_CONFLICT_ROLE, LABEL_ROLE
 )
 from .utility_functions import format_size
 from .queue_manager import (
@@ -134,7 +134,7 @@ def update_folder_aggregate_status(folder_item: QTreeWidgetItem):
         folder_item.setForeground(4, QColor('#4CAF50'))
         folder_item.setData(4, Qt.ItemDataRole.UserRole, STATUS_DONE)
     elif any(s == STATUS_PROCESS for s in statuses):
-        folder_item.setText(4, "🔄 Process")
+        folder_item.setText(4, "🔄 In progress")
         folder_item.setForeground(4, QColor('#2196F3'))
         folder_item.setData(4, Qt.ItemDataRole.UserRole, STATUS_PROCESS)
     elif any(s == STATUS_FAILED for s in statuses):
@@ -207,6 +207,10 @@ def build_file_row(
     item.setText(2, format_size(rec.size))
     item.setData(2, Qt.ItemDataRole.UserRole, rec.size)
     item.setText(5, str(file_path))
+    label = getattr(rec.path, 'label', None)      # a set of files for the card: no such file is on the PC
+    if label:
+        item.setData(1, LABEL_ROLE, label)
+        item.setData(5, LABEL_ROLE, str(file_path.parent))
     item.setData(0, IS_FOLDER_ROLE, False)
     item.setData(5, FILE_PATH_ROLE, str(file_path))
 

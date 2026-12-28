@@ -231,6 +231,9 @@ class SwitchStorageWidget(QWidget):
         if self.sd_row.total_bytes > 0:
             lines = []
             for row in (self.sd_row, self.nand_row):
+                if row.total_bytes <= 0:                      # e.g. the SD mode with an engine that does not tell
+                    lines.append(f"{row.label_text}: unknown")
+                    continue
                 used = max(0, row.total_bytes - row.free_bytes)
                 pct = int(used / row.total_bytes * 100) if row.total_bytes > 0 else 0
                 lines.append(f"{row.label_text}: {format_size(row.free_bytes)} free of {format_size(row.total_bytes)} ({pct}% used)")

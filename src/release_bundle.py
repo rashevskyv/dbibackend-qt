@@ -98,6 +98,7 @@ class BundlePath(type(Path())):
 
     def __init__(self, *args, members: Optional[List[Tuple[str, object, int]]] = None):
         super().__init__(*args)
+        self.members = list(members or [])   # (SD path, source path or bytes, size): the SD-card mode writes these itself
         self.segs, self.starts, self.size = [], [], 0
         for name, src, size in members or []:
             self._add(_header(name, size))
@@ -106,6 +107,19 @@ class BundlePath(type(Path())):
                 self._add_part(_BLOCK - size % _BLOCK, None)
         if members is not None:
             self._add_part(2 * _BLOCK, None)
+
+    @property
+    def label(self) -> str:
+        """The name for people: the SD folder that holds every file, else the name without the tar suffix
+        (there is no tar on the disk)."""
+        if self.name.endswith(SUFFIX) and not any(m[0].startswith('.kefir/') for m in self.members):
+            folder = os.path.commonprefix([m[0].split('/')[:-1] for m in self.members])
+            if folder:
+                return '/'.join(folder)
+        for suffix in (SUFFIX, *SAVE_SUFFIX.values()):
+            if self.name.endswith(suffix):
+                return self.name[:-len(suffix)]
+        return self.name
 
     def with_segments(self, *args):
         return Path(*args)   # derived paths (parent, joinpath) are plain paths

@@ -54,6 +54,7 @@ class QueueManager:
         self.files: Dict[Path, FileRecord] = {}
         self.conflicts: Set[str] = set()
         self.order: List[Path] = []
+        self.gone: Set[Path] = set()    # missing files by the last background check (see presence.py)
 
     @staticmethod
     def scan_folder(folder_path: Path, supported_exts: Optional[Set[str]] = None) -> List[Path]:
@@ -80,12 +81,17 @@ class QueueManager:
                 size = res.stat().st_size if res.exists() else 0
             except Exception:
                 size = 0
-            rec = FileRecord(path=res, name=res.name, size=size, folder_path=None)
-            self.files[res] = rec
-            if res not in self.order:
-                self.order.append(res)
-            added += 1
+            added += self.add_prepared_file(res, size)
         return added
+
+    def add_prepared_file(self, path: Path, size: int) -> int:
+        """Insert a resolved path with metadata collected by the caller."""
+        if path in self.files:
+            return 0
+        self.files[path] = FileRecord(path=path, name=path.name, size=size)
+        if path not in self.order:
+            self.order.append(path)
+        return 1
 
     def add_folder_hierarchical(self, folder_path: Path, child_paths: List[Path]) -> int:
         """Add a folder and its child files as a hierarchical queue entry."""
@@ -181,7 +187,7 @@ class QueueManager:
         seen = set(ordered)
         ordered += [p for p in self.files if p not in seen]
         # a copy that exists on disk wins over a missing one (stable sort keeps queue order)
-        ordered.sort(key=lambda p: not (p in self.files and self.files[p].path.exists()))
+        ordered.sort(key=lambda p: not (p in self.files and self.files[p].path not in self.gone))
 
         winner: Dict[str, Path] = {}
         self.conflicts = set()
@@ -211,15 +217,15 @@ class QueueManager:
                 folder_rec = self.folders[p]
                 for cp in folder_rec.files:
                     rec = self.files.get(cp)
-                    if rec and not rec.in_conflict and rec.path.exists():
+                    if rec and not rec.in_conflict and rec.path not in self.gone:
                         result[rec.name] = rec.path
             elif p in self.files:
                 rec = self.files[p]
-                if rec.folder_path is None and not rec.in_conflict and rec.path.exists():
+                if rec.folder_path is None and not rec.in_conflict and rec.path not in self.gone:
                     result[rec.name] = rec.path
 
         for rec in self.files.values():
-            if rec.name not in result and not rec.in_conflict and rec.path.exists():
+            if rec.name not in result and not rec.in_conflict and rec.path not in self.gone:
                 result[rec.name] = rec.path
 
         return result
@@ -235,15 +241,15 @@ class QueueManager:
                 folder_rec = self.folders[p]
                 for cp in folder_rec.files:
                     rec = self.files.get(cp)
-                    if rec and rec.checked and not rec.in_conflict and rec.path.exists():
+                    if rec and rec.checked and not rec.in_conflict and rec.path not in self.gone:
                         result[rec.name] = rec.path
             elif p in self.files:
                 rec = self.files[p]
-                if rec.folder_path is None and rec.checked and not rec.in_conflict and rec.path.exists():
+                if rec.folder_path is None and rec.checked and not rec.in_conflict and rec.path not in self.gone:
                     result[rec.name] = rec.path
 
         for rec in self.files.values():
-            if rec.checked and rec.name not in result and not rec.in_conflict and rec.path.exists():
+            if rec.checked and rec.name not in result and not rec.in_conflict and rec.path not in self.gone:
                 result[rec.name] = rec.path
 
         return result
@@ -254,6 +260,7 @@ class QueueManager:
         self.files.clear()
         self.conflicts.clear()
         self.order.clear()
+        self.gone.clear()
 
     def _is_active_or_done(self, p: Path) -> bool:
         if p in self.files:
@@ -272,8 +279,11 @@ class QueueManager:
 
     @staticmethod
     def _frozen_len(seq, is_frozen) -> int:
-        """Rows up to the last installing or installed one; nothing is moved into them."""
-        return max((k + 1 for k, p in enumerate(seq) if is_frozen(p)), default=0)
+        """The leading run of installing or installed rows; nothing is moved into it."""
+        n = 0
+        while n < len(seq) and is_frozen(seq[n]):
+            n += 1
+        return n
 
     @classmethod
     def _can_move(cls, seq, from_idx: int, to_idx: int, is_frozen) -> bool:
@@ -301,10 +311,14 @@ class QueueManager:
         seq[:] = new
         return True
 
-    def sort_by(self, column: str, descending: bool = False) -> bool:
+    def sort_by(self, column: str, descending: bool = False, status_mode: int = 0) -> bool:
         """Sort the queue by 'name', 'size', 'target', 'status' or 'path'. Installing and
         installed rows keep their places (frozen prefix); folder children sort inside
-        their folder. Equal keys keep their queue order."""
+        their folder. Equal keys keep their queue order.
+
+        'status' ignores the frozen prefix and `descending`; `status_mode` (0..3) picks the order.
+        In progress is always first. Modes 0/1: unchecked rows last; 2/3: unchecked rows right
+        after the in-progress ones. Modes 0/2: queued before done; 1/3: done before queued."""
         def rec(p):
             return self.files.get(p) or self.folders[p]
 
@@ -314,10 +328,28 @@ class QueueManager:
         def code(r):
             return STATUS_CONFLICT if r.in_conflict else r.status_code
 
-        def status(p):  # unchecked rows after checked ones with the same status
+        queued_first = status_mode in (0, 2)
+        unchecked_top = status_mode >= 2
+
+        def state_rank(c):  # in progress, then queued/done in the chosen order, then the rest
+            if c == STATUS_PROCESS:
+                return 0
+            if c == STATUS_QUEUED:
+                return 1 if queued_first else 2
+            if c == STATUS_DONE:
+                return 2 if queued_first else 1
+            return 3 + c
+
+        def status(p):
             if p in self.folders:
-                return min((code(r) for r in children(p)), default=STATUS_QUEUED), not self.folders[p].checked
-            return code(self.files[p]), not self.files[p].checked
+                rank = min((state_rank(code(r)) for r in children(p)), default=3)
+                checked = any(r.checked for r in children(p))
+            else:
+                rank, checked = state_rank(code(self.files[p])), self.files[p].checked
+            if rank == 0:
+                return 0, 0
+            first_group = (not checked) if unchecked_top else checked
+            return (1 if first_group else 2), rank
 
         key = {
             'name': lambda p: rec(p).name.lower(),
@@ -328,8 +360,9 @@ class QueueManager:
         }[column]
 
         def sort_tail(seq, is_frozen) -> bool:
-            frozen = self._frozen_len(seq, is_frozen)
-            new = seq[:frozen] + sorted(seq[frozen:], key=key, reverse=descending)
+            frozen = 0 if column == 'status' else self._frozen_len(seq, is_frozen)
+            descending_ = descending and column != 'status'
+            new = seq[:frozen] + sorted(seq[frozen:], key=key, reverse=descending_)
             if new == seq:
                 return False
             seq[:] = new

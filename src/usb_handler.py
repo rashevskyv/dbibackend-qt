@@ -21,6 +21,9 @@ from . import dbi_protocol
 from .progress_tracker import ProgressTracker
 from .usb_driver import usb_backends, find_and_reset_switch
 
+IDLE_GAP = 60.0  # seconds without data that are a wait (console menu, next batch), not install time
+
+
 class ConnectionStatus(Enum):
     DISCONNECTED = 0
     CONNECTING = 1
@@ -117,6 +120,7 @@ class USBHandler(QThread):
         self._last_progress_emit = 0.0
         # (time, unique bytes) per chunk; bounded by the 30 s trim in the send loop
         self._speed_samples = collections.deque()
+        self._idle_time = 0.0  # seconds without data longer than IDLE_GAP: not install time
 
 
         # File handle caching
@@ -266,6 +270,7 @@ class USBHandler(QThread):
         self.connection_changed.emit(ConnectionStatus.CONNECTING)
         retry_count = 0
         last_error = None
+        busy = False
 
         while self.is_running and retry_count < 30:
             try:
@@ -273,6 +278,7 @@ class USBHandler(QThread):
                 self.dev, problem = find_and_reset_switch(self._usb_backends)
                 if self.dev is None:
                     if problem == 'busy':
+                        busy = True
                         if not self._driver_problem_reported:
                             self._driver_problem_reported = True
                             self.log_message.emit('warning', 'The Switch is open in another program (another DBI Backend?). Waiting for it.')
@@ -306,6 +312,9 @@ class USBHandler(QThread):
                     self.log_message.emit('warning', f'Connection retry: {e}')
             time.sleep(1)
         
+        if busy:
+            self.log_message.emit('error', 'The Switch USB connection is open in another program '
+                                           '(another DBI Backend Qt window?). Stop it there, then start again.')
         self.connection_changed.emit(ConnectionStatus.DISCONNECTED)
         return False
 
@@ -594,13 +603,15 @@ class USBHandler(QThread):
                     # iterates 100x/sec; emitting a cross-thread signal each
                     # iteration overwhelms the event loop and stalls UI input.
                     now = time.time()
+                    if self._speed_samples and now - self._speed_samples[-1][0] > IDLE_GAP:
+                        self._idle_time += now - self._speed_samples[-1][0]   # the console waited for the person
                     self._speed_samples.append((now, self.progress_tracker.unique_bytes_transferred))
                     while len(self._speed_samples) > 2 and (now - self._speed_samples[0][0]) > 30.0:
                         self._speed_samples.popleft()
 
                     if now - self._last_progress_emit >= self._progress_emit_interval:
                         self._last_progress_emit = now
-                        elapsed = (now - self.transfer_start_time) if self.transfer_start_time else 0.0
+                        elapsed = (now - self.transfer_start_time - self._idle_time) if self.transfer_start_time else 0.0
                         t0, b0 = self._speed_samples[0]
                         dt = now - t0
                         db = self.progress_tracker.unique_bytes_transferred - b0
@@ -608,6 +619,7 @@ class USBHandler(QThread):
                             speed = db / dt / 1048576
                         else:
                             speed = (self.progress_tracker.unique_bytes_transferred / elapsed / 1048576) if elapsed > 0 else 0.0
+                        average = (self.progress_tracker.unique_bytes_transferred / elapsed / 1048576) if elapsed > 0 else speed
 
                         self.progress_updated.emit(
                             name,
@@ -617,7 +629,7 @@ class USBHandler(QThread):
                             len(self.progress_tracker.requested_files),
                             self.current_file_bytes_sent,  # Current file progress
                             self.current_file_size,        # Current file total
-                            self.progress_tracker.unique_bytes_transferred
+                            average                        # MB/s since the install started: the ETA uses it
                         )
 
                 if sent < len(chunk) or len(chunk) < read_amount:

@@ -38,6 +38,9 @@ class HTTPHandler(NetworkTransferHandler):
             self.server_started.emit(self.display_ip, self.port)
             self.httpd.serve_forever()
             
+        except OSError as e:
+            self.log_message.emit('error', f'HTTP port {self.port} cannot be used (another program or window has it): {e}')
+            self.is_running = False
         except Exception as e:
             self.log_message.emit('error', f'HTTP Server crashed: {e}')
             self.is_running = False

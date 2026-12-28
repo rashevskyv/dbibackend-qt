@@ -130,3 +130,21 @@ def test_hibernate_now_button(monkeypatch):
     win.offer_hibernation()
     win._hibernate_now_btn.click()
     assert slept == [1] and win._hibernate_box is None
+
+
+def test_a_running_card_job_is_activity_and_blocks_hibernation(monkeypatch):
+    from src.sd_controller import SdController
+    win, run, clock, idle, commands = _ticked_window(monkeypatch)
+    session = win.server_manager.session
+    session.session_active = session.has_communicated = True
+    session.manual_stop = False
+    session.last_activity_time = clock[0]
+    busy = [True]
+    monkeypatch.setattr(SdController, 'busy', property(lambda self: busy[0]))
+    run(900)                                      # far past 5 minutes + the countdown
+    assert commands == [] and win._hibernate_box is None
+    win.execute_hibernation()                     # even a direct call refuses
+    assert commands == []
+    busy[0] = False
+    run(600)                                      # the normal 5 minutes start after the job
+    assert len(commands) == 1

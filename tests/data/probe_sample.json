@@ -1,0 +1,382 @@
+{
+ "steps": [
+  {
+   "step": "1 keys",
+   "status": "ok",
+   "note": "13/13 wanted names present, 11 title keys, LibHac loaded the key set"
+  },
+  {
+   "step": "2 targets",
+   "status": "ok",
+   "note": "2 Nintendo folder(s) usable; emummc enabled=1"
+  },
+  {
+   "step": "3 emuMMC NAND",
+   "status": "ok",
+   "note": "19 GPT partitions; FAT mounted: SYSTEM, USER"
+  },
+  {
+   "step": "4 SD seed from emuMMC",
+   "status": "ok",
+   "note": "identifier matches: root=no, emuMMC=yes; save seed == prod.keys sd_seed: yes"
+  },
+  {
+   "step": "5 seed validation",
+   "status": "ok",
+   "note": "root+prod.keys: save=no nca=n/a; root+emuMMC save: save=no nca=n/a; emuMMC+prod.keys: save=yes nca=yes; emuMMC+emuMMC save: save=yes nca=yes"
+  },
+  {
+   "step": "6 titles",
+   "status": "ok",
+   "note": "emuMMC: 16 apps, 29 titles, 106 NCAs (0 orphans)"
+  },
+  {
+   "step": "7 SD content meta db",
+   "status": "ok",
+   "note": "emuMMC: 29 entries, sorted=yes, verify=Valid, sd_save_cmac_matches=True"
+  },
+  {
+   "step": "8 ns app record db",
+   "status": "ok",
+   "note": "20 files, 17 used index slots, 17 .val files"
+  }
+ ],
+ "titles": {
+  "emuMMC": {
+   "applications": [
+    {
+     "title_id": "01009b500007c000",
+     "name": "ARMS",
+     "display_version": "1.0.0",
+     "version": "0.0.0.0"
+    },
+    {
+     "title_id": "01000320000cc000",
+     "name": "1-2-Switch",
+     "display_version": "1.1.0",
+     "version": "0.1.0.0"
+    },
+    {
+     "title_id": "0100414d32520000",
+     "name": "AM2R",
+     "display_version": "1.5.2.1-NX",
+     "version": "0.0.0.0"
+    },
+    {
+     "title_id": "01007ef00011e000",
+     "name": "E\u0001\ufffd\ufffd\ufffdJ\ufffd`\u0014\ufffd\ufffd\u001e\ufffd<G\ufffd]GWB\u041d\ufffdJA\u0014b\u000f07!K\ufffd&1\ufffd\u0016\u000bv\u04d2\f\ufffdJ\u0018\ufffd\u03276\ufffd\ufffd\u0010\ufffd\ufffd\ufffd\u0018u\ufffd\ufffd\ufffd\ufffdm\ufffd8\ufffd?\ufffdU\ufffd\ufffd:GN\ufffd&\ufffdC9p\ufffd\ufffd\ufffd\ufffd\u001c;U\ufffd\ufffd}\ufffd-\u001e\ufffd7\ufffd\ufffd-\ufffdO{\ufffd\ufffd[|\ufffdv\ufffds\ufffd\ufffdB\ufffd\ufffdi\ufffd\ufffd\ufffd\ufffd\t\u001eM\ufffd\ufffd\ufffd\ufffd\"\r\ufffddb<\ufffd\u0004#\u0013L\ufffd?\u0013\ufffd'\u0161\ufffd\ufffd\ufffd\t\ufffd\u018f\u007f^>-{jl\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd?\ufffdkF\ufffd\ufffd\ufffd\u0019\ufffd\u04fff\ufffdO\ufffd\ufffd\ufffd?\ufffdkF\ufffd\ufffd\ufffd\u0019\ufffd\u04fff\ufffdO\ufffd\ufffdi\ufffd\ufffdFq\u078fm8\u0016\u001bum7\ufffd\ufffdc\ufffdG={\u0016\ufffd\u001d\ufffd\ufffdA\ufffd\ufffd\ufffdk\u03c6i~y[\ufffd\ufffd\ufffd0\ufffd\ufffdg\ufffd\ufffd\ufffd\ufffd|\ufffd\u0019.\ufffd\ufffd,Idu\u0013\ufffdO.\u0016\ufffd\ufffd\ufffd3-{6\ufffd>\ufffd\ufffd/\ufffd\ufffd\ufffd\ufffdl>_\ufffdQ6}\ufffd\ufffd\ufffd;\ufffd+\ufffd\ufffd\u007f\ufffd\ufffdu\ufffd\ufffd?\ufffd\u0019\ufffd_7\ufffd?",
+     "display_version": "1.9.0",
+     "version": "0.17.0.0"
+    },
+    {
+     "title_id": "010097f018538000",
+     "name": "DAVE THE DIVER",
+     "display_version": "v1.0.5.1111",
+     "version": "0.37.0.0"
+    },
+    {
+     "title_id": "0100f2c0115b6000",
+     "name": "The Legend of Zelda: Tears of the Kingdom",
+     "display_version": "1.4.3",
+     "version": "0.11.0.0"
+    },
+    {
+     "title_id": "010019a01e2f2000",
+     "name": "Metroid Prime 4: Beyond",
+     "display_version": "1.1.0",
+     "version": "0.2.0.0"
+    },
+    {
+     "title_id": "0100000000010000",
+     "name": "SUPER MARIO ODYSSEY",
+     "display_version": "1.4.1",
+     "version": "0.6.0.0"
+    },
+    {
+     "title_id": "0100ad10102b2000",
+     "name": "BioShock Remastered",
+     "display_version": "1.0.2",
+     "version": "0.1.0.0"
+    },
+    {
+     "title_id": "01006f8002326000",
+     "name": "Animal Crossing: New Horizons",
+     "display_version": "3.0.3",
+     "version": "0.34.0.0"
+    },
+    {
+     "title_id": "01002b30028f6000",
+     "name": "Celeste",
+     "display_version": "1.4.1.1",
+     "version": "0.9.0.0"
+    },
+    {
+     "title_id": "010036b0034e4000",
+     "name": "Super Mario Party",
+     "display_version": "1.0.0",
+     "version": "0.0.0.0"
+    },
+    {
+     "title_id": "010020d01ad24000",
+     "name": "ANIMAL WELL",
+     "display_version": "1.0.0",
+     "version": "0.0.0.0"
+    },
+    {
+     "title_id": "05c838df22834000",
+     "name": "Kefir Hub",
+     "display_version": "0.14.624",
+     "version": "0.0.0.0"
+    },
+    {
+     "title_id": "0584557aca74c000",
+     "name": "Castlevania: SOTN",
+     "display_version": "0.8.265",
+     "version": "0.0.0.0"
+    },
+    {
+     "title_id": "058e630a38c70000",
+     "name": "Diablo (devilutionX)",
+     "display_version": " 1.0.0",
+     "version": "0.0.0.0"
+    }
+   ],
+   "titles": [
+    {
+     "id": "01009b500007c000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 5,
+     "total_size": 2383892480
+    },
+    {
+     "id": "01000320000cc000",
+     "version": "0.1.0.0",
+     "version_raw": 65536,
+     "type": "Application",
+     "nca_count": 3,
+     "total_size": 1481862144
+    },
+    {
+     "id": "0100414d32520000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 3,
+     "total_size": 150984192
+    },
+    {
+     "id": "01007ef00011f001",
+     "version": "0.3.0.0",
+     "version_raw": 196608,
+     "type": "AddOnContent",
+     "nca_count": 2,
+     "total_size": 1393184256
+    },
+    {
+     "id": "010097f018538800",
+     "version": "0.37.0.0",
+     "version_raw": 2424832,
+     "type": "Patch",
+     "nca_count": 4,
+     "total_size": 3208405504
+    },
+    {
+     "id": "0100f2c0115b6000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 17150645760
+    },
+    {
+     "id": "010019a01e2f2000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 27322525696
+    },
+    {
+     "id": "0100f2c0115b6800",
+     "version": "0.11.0.0",
+     "version_raw": 720896,
+     "type": "Patch",
+     "nca_count": 4,
+     "total_size": 526965760
+    },
+    {
+     "id": "01007ef00011e800",
+     "version": "0.17.0.0",
+     "version_raw": 1114112,
+     "type": "Patch",
+     "nca_count": 4,
+     "total_size": 991991296
+    },
+    {
+     "id": "0100000000010800",
+     "version": "0.6.0.0",
+     "version_raw": 393216,
+     "type": "Patch",
+     "nca_count": 5,
+     "total_size": 401924608
+    },
+    {
+     "id": "0100ad10102b2800",
+     "version": "0.1.0.0",
+     "version_raw": 65536,
+     "type": "Patch",
+     "nca_count": 5,
+     "total_size": 8588743168
+    },
+    {
+     "id": "01006f8002326000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 6694726656
+    },
+    {
+     "id": "01002b30028f6000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 1178164736
+    },
+    {
+     "id": "01002b30028f6800",
+     "version": "0.9.0.0",
+     "version_raw": 589824,
+     "type": "Patch",
+     "nca_count": 4,
+     "total_size": 465225216
+    },
+    {
+     "id": "0100ad10102b2000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 5,
+     "total_size": 5775808000
+    },
+    {
+     "id": "010097f018538000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 1985163776
+    },
+    {
+     "id": "010036b0034e4000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 2982347776
+    },
+    {
+     "id": "01006f80023273e8",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "AddOnContent",
+     "nca_count": 2,
+     "total_size": 624381440
+    },
+    {
+     "id": "010020d01ad24000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 38336512
+    },
+    {
+     "id": "01007ef00011e000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 4,
+     "total_size": 14476251648
+    },
+    {
+     "id": "01006f8002326800",
+     "version": "0.34.0.0",
+     "version_raw": 2228224,
+     "type": "Patch",
+     "nca_count": 4,
+     "total_size": 4623897600
+    },
+    {
+     "id": "010019a01e2f2800",
+     "version": "0.2.0.0",
+     "version_raw": 131072,
+     "type": "Patch",
+     "nca_count": 4,
+     "total_size": 1042870272
+    },
+    {
+     "id": "01007ef00011f002",
+     "version": "0.3.0.0",
+     "version_raw": 196608,
+     "type": "AddOnContent",
+     "nca_count": 2,
+     "total_size": 118272
+    },
+    {
+     "id": "0100000000010000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 5,
+     "total_size": 5611004928
+    },
+    {
+     "id": "01006f800232712d",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "AddOnContent",
+     "nca_count": 2,
+     "total_size": 118272
+    },
+    {
+     "id": "01006f800232712c",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "AddOnContent",
+     "nca_count": 2,
+     "total_size": 118272
+    },
+    {
+     "id": "05c838df22834000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 3,
+     "total_size": 265216
+    },
+    {
+     "id": "0584557aca74c000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 3,
+     "total_size": 265216
+    },
+    {
+     "id": "058e630a38c70000",
+     "version": "0.0.0.0",
+     "version_raw": 0,
+     "type": "Application",
+     "nca_count": 3,
+     "total_size": 379904
+    }
+   ],
+   "nca_total": 106,
+   "nca_orphans": 0
+  }
+ }
+}

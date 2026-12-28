@@ -2,7 +2,7 @@
 
 **DBI Backend Qt** is a modern, feature-rich graphical user interface (GUI) for the **DBI** installer (Nintendo Switch). Built with Python 3 and PyQt6, this tool provides a superior alternative to traditional CLI backends, offering an advanced file queue, visual feedback, and deep OS integration.
 
-![Version](https://img.shields.io/badge/version-2.9.15-blue)
+![Version](https://img.shields.io/badge/version-2.9.24-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -37,6 +37,7 @@
     *   **Stop after installation:** When the console ends the USB session, the server releases USB and enables mode switching. The session report stays visible. Auto-start stays off for that connection; start the server manually for another session or reconnect the cable.
 *   **HTTP Server:** Turns your PC into a local network repository. Use the "Install from HTTP" menu in DBI to install games over Wi-Fi or LAN. Supports adding any folders (as virtual directories) and files of any type.
 *   **FTP Server:** Serves your files over a local FTP server. Use the "Install from FTP" network source in DBI or any standard FTP client (like FileZilla). Supports adding folders and files of any type.
+*   **Send update to Switch 2 (Wi-Fi):** Sends one game update (`.nsp`) straight to the console's own system, with no USB cable and no keys. Right-click the file in the queue or use *Tools → Send update to Switch 2 (Wi-Fi)...*. On the console open *Kefir Hub → Console Transfer → Receive game update* and enter the address that the window shows. The game must already be installed. Games, DLC and compressed files (`.nsz`) cannot be sent this way. The app uses TCP ports 55555 and 55556. The method comes from [ShareBridge](https://github.com/Cristonimus/ShareBridge) (MIT). Not yet verified on a console.
 
 ### 📁 Virtual File System & Folder Ingestion
 *   **Folder Ingestion Modes:** When adding folders via button, drag & drop, or command line, choose between recursively scanning all files or preserving the hierarchical folder structure.
@@ -72,6 +73,24 @@
 *   **Contextual Memory:** The app remembers the last used directory separately for adding files, adding folders, and loading presets.
 
 ---
+
+### 💽 Switch SD card in this PC
+
+Select **SD in PC** to install `.nsp`, `.nsz`, `.xci` and `.xcz` files directly to the file-based emuMMC on the Switch SD card in this PC. The console is not needed. Put the separate `nxsd.exe` next to the app or set its path in *Tools > SD card in this PC – engine path...*. The default fallback is `D:\git\dev\nxsd\src\Nxsd\bin\Release\net10.0\nxsd.exe`. On Windows each card has its own `%APPDATA%\dbibackend-qt\nxsd\<card id>\work` folder. The app uses the volume serial number for a drive and a hash of the normalized path for a folder. Keep this folder private. It can contain decrypted data.
+
+Select a card or use *Browse folder...*. The card needs `emuMMC\emummc.ini`. `prod.keys` must be in the configured `sd_keys_dir` or, by default, in `switch` on the card. `title.keys` is optional. Click *Read card*, select any titles to remove and click **Install to card**.
+
+A completed write keeps its rollback. Before another install on that card, the app asks you to discard the rollback. This decision is permanent. After an interrupted write, reconnect the same card at its original path and use *Restore last write* before booting the console. A forced restore can overwrite newer data. *Empty trash* permanently deletes removed files. Keep the app open and the card connected until the final read finishes. Then use the system eject command.
+
+### 🤖 MCP Server (let an AI agent drive the app)
+
+*Tools > Enable MCP server* serves MCP ("Streamable HTTP", JSON responses) at `http://127.0.0.1:57332/mcp` (port in *Tools > MCP port...*). It is off by default, listens on loopback only and has **no authentication**: any program on this PC can call it. Add it to Claude Code with:
+
+```bash
+claude mcp add --transport http dbibackend http://127.0.0.1:57332/mcp
+```
+
+Available tools include `get_status`, `list_queue`, `add_files`, `set_checked`, `clear_queue`, `set_mode`, `start`, `stop`, `get_log`, `sd_list_cards`, `sd_read_card`, `sd_install`, `sd_move`, `sd_restore`, `sd_empty_trash` and `get_job`. `sd_move` moves installed titles from the card to internal memory (emuMMC). The card space is free only after `sd_empty_trash`. Files of 4 GiB and more cannot be moved. A moved title leaves the card's title list, but `sd_install` still sees it as installed. Longer calls return a job ID immediately. Poll `get_job` with that ID for progress and the result. Card changes wait for your click in the app unless you enable *Allow MCP to modify the SD card in this PC without asking*. This setting is off by default. USB start can write an MTP marker and uses the same permission. With the setting on, a new write from MCP also discards the previous rollback without asking. A forced restore always requires confirmation in the app. MCP accepts JSON requests without an Origin header.
 
 ## ⌨️ Controls & Interaction
 

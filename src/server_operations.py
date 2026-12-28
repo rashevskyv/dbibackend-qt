@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
 )
 
-from . import __version__
+from . import __version__, instances
 from .usb_driver import usb_backends, switch_present
 from . import mtp_marker
 from .usb_handler import USBHandler, ConnectionStatus
@@ -49,6 +49,7 @@ class ServerManager:
         self.usb_handler = None
         self.http_handler = None
         self.ftp_handler = None
+        self._locks = {}       # handler attribute -> the lock it holds while it runs
         self.reconnect_timer = QTimer()
         # Kefir Hub opens its USB install link for a few seconds when a PC is
         # plugged in and waits for a backend to answer; check_connection() starts
@@ -161,7 +162,13 @@ class ServerManager:
     # Server UI & Mode Toggle
     def toggle_server(self):
         mode = self.main_window.mode_switch.mode()
+        if mode == 'sd':
+            self.main_window.sd.start_install()
+            return
         active = self.get_active_handler()
+        sd = getattr(self.main_window, 'sd', None)
+        if not active and sd is not None and sd.ctl.busy:
+            return
         if not active:
             getattr(self, f'start_{mode}_server')()
         elif QMessageBox.question(
@@ -188,8 +195,24 @@ class ServerManager:
         self.session.reset_ui_for_start()
 
     # USB Server Lifecycle
+    def _claim(self, handler_attr: str, name: str, what: str) -> bool:
+        """Hold the lock `name` while the server runs: the USB cable and a port belong to one window."""
+        lock = instances.ExclusiveLock(name)
+        if not lock.acquire():
+            self.main_window.refuse('Already in use', f'{what} is in use by another DBI Backend Qt window.')
+            return False
+        self._locks[handler_attr] = lock
+        return True
+
+    def _unclaim(self, handler_attr: str):
+        lock = self._locks.pop(handler_attr, None)
+        if lock is not None:
+            lock.release()
+
     def start_usb_server(self):
         self._auto_start_armed = False
+        if self.usb_handler is None and not self._claim('usb_handler', 'usb', 'The USB connection to the Switch'):
+            return
         checked_files = self.get_checked_files()
         self.session.prepare_session_start(len(checked_files))
         if not checked_files:
@@ -206,7 +229,7 @@ class ServerManager:
         uh.skip_mode = self.main_window.skip_mode()
         uh.connection_changed.connect(self.on_connection_changed)
         uh.log_message.connect(self.main_window.log)
-        uh.progress_updated.connect(self.on_progress_updated)
+        uh.progress_updated.connect(self.on_usb_progress_updated)
         uh.file_progress.connect(self.on_file_progress)
         uh.transfer_complete.connect(self.on_transfer_complete)
         uh.file_skipped.connect(self.on_file_skipped)
@@ -297,6 +320,8 @@ class ServerManager:
             return
 
         selected_ip, selected_port = settings
+        if not self._claim(handler_attr, f'port-{selected_port}', f'Port {selected_port}'):
+            return
         self.session.prepare_session_start(len(checked_files))
 
         handler = handler_cls(checked_files, port=selected_port, display_ip=selected_ip)
@@ -374,6 +399,7 @@ class ServerManager:
             # the console did not end the session (link lost, stopped by hand, PC going to sleep)
             self.session.write_report(handler, show=False)
         setattr(self, handler_attr, None)
+        self._unclaim(handler_attr)
         self._set_server_ui_state(False)
         if self.session.manual_stop or not self.session.session_ended:
             self.main_window.file_manager.handle_server_stop()
@@ -395,21 +421,23 @@ class ServerManager:
             self.main_window.clear_list_btn.setEnabled(False)
         else:
             btn.setText('▶')
-            if mode == 'http':
-                btn.setStyleSheet(self.main_window._get_btn_style("#2196F3", "#1976D2"))
-                self.main_window.server_label.setText('Start HTTP')
-            elif mode == 'ftp':
-                btn.setStyleSheet(self.main_window._get_btn_style("#FFC107", "#FFB300"))
-                self.main_window.server_label.setText('Start FTP')
-            else:
-                btn.setStyleSheet(self.main_window._get_btn_style("#4CAF50", "#45a049"))
-                self.main_window.server_label.setText('Start USB')
+            color, hover, label = {
+                'http': ("#2196F3", "#1976D2", 'Start HTTP'),
+                'ftp': ("#FFC107", "#FFB300", 'Start FTP'),
+                'sd': ("#9C27B0", "#7B1FA2", 'Install to card'),
+            }.get(mode, ("#4CAF50", "#45a049", 'Start USB'))
+            btn.setStyleSheet(self.main_window._get_btn_style(color, hover))
+            self.main_window.server_label.setText(label)
 
-            self.main_window.mode_switch.setEnabled(True)
+            sd = getattr(self.main_window, 'sd', None)
+            self.main_window.mode_switch.setEnabled(sd is None or not sd.ctl.busy)
             self.main_window.add_files_btn.setEnabled(True)
             self.main_window.clear_list_btn.setEnabled(True)
 
     def check_connection(self):
+        sd = getattr(self.main_window, 'sd', None)
+        if sd is not None and sd.ctl.busy:
+            return
         mode = self.main_window.mode_switch.mode()
         if mode == 'usb':
             if self.usb_handler is None and self.main_window.file_tree.topLevelItemCount() > 0:
@@ -422,7 +450,9 @@ class ServerManager:
             switch_present(self._probe_backends),
             self._auto_start_armed,
         )
-        if start:
+        if start and not instances.lock_is_free('usb'):
+            self.main_window.log('info', 'Switch detected on USB, but another DBI Backend Qt window uses the cable')
+        elif start:
             self.main_window.log('info', 'Switch detected on USB — starting USB server')
             self.start_usb_server()
 
@@ -472,6 +502,15 @@ class ServerManager:
     ):
         self.session.on_progress_updated(
             filename, transferred, speed, total_req_size, num_files, cur_bytes, cur_size, _unused
+        )
+
+    def on_usb_progress_updated(
+        self, filename: str, transferred: int, speed: float, total_req_size: int,
+        num_files: int, cur_bytes: int, cur_size: int, average: float
+    ):
+        """USB: the label shows the 30 s speed, the ETA comes from the average since the install started."""
+        self.session.on_progress_updated(
+            filename, transferred, speed, total_req_size, num_files, cur_bytes, cur_size, 0, eta_speed=average
         )
 
     def on_file_progress(self, filename: str, progress: int):

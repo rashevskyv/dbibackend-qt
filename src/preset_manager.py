@@ -148,9 +148,14 @@ class PresetManager:
     # Resume after a crash, power loss, reboot or a console that fell asleep:
     # the live queue is mirrored to resume.dbi. Installed rows are unchecked by
     # the session, so the checked rows in it are exactly what is still to do.
+    # Every window has its own resume file (slot 1: resume.dbi, slot 2: resume-2.dbi, ...), so a window
+    # never offers or overwrites the queue of another live window.
+    slot = 1
+
     @property
     def resume_path(self) -> Path:
-        return self.presets_dir.parent / 'resume.dbi'
+        from .instances import resume_name
+        return self.presets_dir.parent / resume_name(self.slot)
 
     def autosave(self):
         files = self._files()
@@ -166,9 +171,9 @@ class PresetManager:
         except OSError as e:
             print(f'[resume] autosave failed: {e}')
 
-    def pending_resume_count(self) -> int:
+    def pending_resume_count(self, path: Optional[Path] = None) -> int:
         try:
-            files = json.loads(self.resume_path.read_text(encoding='utf-8'))['files']
+            files = json.loads((path or self.resume_path).read_text(encoding='utf-8'))['files']
             return sum(1 for e in files if e.get('checked', True) and Path(e['path']).exists())
         except (OSError, ValueError, KeyError, TypeError):
             return 0
@@ -182,7 +187,13 @@ class PresetManager:
             if s:
                 path = Path(s)
                 self.main_window.config.set('last_preset_directory', str(path.parent))
-        if path and path.exists():
+        if not path:
+            return None
+        if not path.exists():
+            self.main_window.log('error', f'Preset not found: {path}')
+            return {'error': f'Preset not found: {path}'}
+        missing = []
+        if path.exists():
             try:
                 with open(path, 'r', encoding='utf-8') as f:
                     d = json.load(f)
@@ -204,6 +215,7 @@ class PresetManager:
                         continue
                     p = Path(raw_path)
                     if not p.exists():
+                        missing.append(raw_path)
                         continue
                     p = p.resolve()
                     if isinstance(entry.get("game"), str) and p.is_dir():
@@ -234,8 +246,13 @@ class PresetManager:
                 fm.update_file_list()
                 fm.preset_loaded = True
                 self.main_window.log('info', f'Loaded preset: {path.name}')
+                if missing:
+                    self.main_window.log('warning', f'{len(missing)} file(s) of the preset are missing')
+                return {'queue_files': len(fm.queue.files), 'checked_files': sum(r.checked for r in fm.queue.files.values()),
+                        'missing': missing}
             except Exception as e:
                 self.main_window.log('error', f'Error loading preset: {e}')
+                return {'error': f'Error loading preset: {e}'}
 
     def delete_preset(self):
         default_dir = self.main_window.config.get('last_preset_directory', str(self.presets_dir))

@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTextEdit,
     QLabel, QProgressBar, QMenuBar, QMenu, QLineEdit, QStatusBar,
     QHeaderView, QCheckBox, QGroupBox, QComboBox, QTreeWidget,
-    QFileDialog
+    QFileDialog, QTabWidget
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction
@@ -16,6 +16,7 @@ from .widgets import (
     ModeSwitch, CheckBoxHeaderView, ElidingLabel
 )
 from .storage_widget import SwitchStorageWidget
+from .sd_panel import SdPanel
 from .usb_driver import can_install_driver
 
 
@@ -106,6 +107,36 @@ class UIManager:
         self.main_window.presets_menu.addAction(smart_load_action)
 
         self.main_window.presets_menu.addSeparator()
+
+        # Tools menu: SD card engine and the MCP server
+        tools_menu = menubar.addMenu('&Tools')
+        send_update_action = QAction('Send update to Switch 2 (Wi-Fi)...', self.main_window)
+        send_update_action.triggered.connect(lambda: self.main_window.send_update_to_switch2())
+        tools_menu.addAction(send_update_action)
+        tools_menu.addSeparator()
+        engine_action = QAction('SD card in this PC – engine path...', self.main_window)
+        engine_action.triggered.connect(self.main_window.choose_sd_engine)
+        tools_menu.addAction(engine_action)
+        work_action = QAction('SD card in this PC – work folder...', self.main_window)
+        work_action.setToolTip('Folder for the prepared (decrypted) data: a large fast disk, never the card')
+        work_action.triggered.connect(self.main_window.choose_sd_work_dir)
+        tools_menu.addAction(work_action)
+        tools_menu.addSeparator()
+        mcp_action = QAction('Enable &MCP server (127.0.0.1)', self.main_window)
+        mcp_action.setCheckable(True)
+        mcp_action.setChecked(bool(self.main_window.config.get('mcp_enabled', False)))
+        mcp_action.toggled.connect(self.main_window.on_mcp_toggled)
+        tools_menu.addAction(mcp_action)
+        mcp_port_action = QAction('MCP port...', self.main_window)
+        mcp_port_action.triggered.connect(self.main_window.choose_mcp_port)
+        tools_menu.addAction(mcp_port_action)
+        mcp_write_action = QAction('Allow MCP to modify the SD card in this PC without asking', self.main_window)
+        mcp_write_action.setCheckable(True)
+        mcp_write_action.setChecked(bool(self.main_window.config.get('mcp_allow_card_write', False)))
+        mcp_write_action.toggled.connect(self.main_window.on_mcp_allow_write_toggled)
+        tools_menu.addAction(mcp_write_action)
+        self.main_window.mcp_action = mcp_action
+        self.main_window.mcp_write_action = mcp_write_action
 
         # Help menu
         help_menu = menubar.addMenu('&Help')
@@ -210,12 +241,31 @@ class UIManager:
                 color: #757575;
             }
         ''')
-        server_layout.addWidget(self.main_window.start_server_btn)
+        server_layout.addWidget(self.main_window.start_server_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        self.main_window.server_label = QLabel('Start Server')
+        self.main_window.server_label = QLabel('Start USB')
         self.main_window.server_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.main_window.server_label.setStyleSheet('font-size: 10px;')
         server_layout.addWidget(self.main_window.server_label)
+
+        pause_container = self.main_window.pause_container = QWidget()      # SD install only, next to Stop
+        pause_container.setFixedWidth(72)      # the label changes, the place in the toolbar does not
+        pause_layout = QVBoxLayout(pause_container)
+        pause_layout.setContentsMargins(0, 0, 0, 0)
+        pause_layout.setSpacing(2)
+        self.main_window.pause_btn = QPushButton('⏸')
+        self.main_window.pause_btn.setFixedSize(60, 60)
+        self.main_window.pause_btn.setStyleSheet(
+            'QPushButton { background-color: #FF9800; color: white; font-size: 28px; } '
+            'QPushButton:hover:enabled { background-color: #F57C00; } '
+            'QPushButton:disabled { background-color: #BDBDBD; color: #757575; }')
+        pause_layout.addWidget(self.main_window.pause_btn, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.main_window.pause_label = QLabel('Pause')
+        self.main_window.pause_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.main_window.pause_label.setStyleSheet('font-size: 10px;')
+        pause_layout.addWidget(self.main_window.pause_label)
+        pause_container.hide()
+        toolbar_layout.addWidget(pause_container)
 
         toolbar_layout.addWidget(server_container)
 
@@ -289,30 +339,10 @@ class UIManager:
 
         header_layout.addStretch(1)
         
-        # --- Mode Switch ---
-        self.main_window.usb_label = QLabel("USB")
-        self.main_window.usb_label.setStyleSheet("font-weight: bold; color: #4CAF50;") # Default USB active
-        header_layout.addWidget(self.main_window.usb_label)
-
-        mode_container = QWidget()
-        mode_layout = QVBoxLayout(mode_container)
-        mode_layout.setContentsMargins(0, 0, 0, 0)
-        mode_layout.setSpacing(0)
-        self.main_window.http_label = QLabel("HTTP")
-        self.main_window.http_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.main_window.http_label.setFixedHeight(14)
-        self.main_window.http_label.setStyleSheet("color: gray; font-size: 10px;")
-        mode_layout.addWidget(self.main_window.http_label)
-
         self.main_window.mode_switch = ModeSwitch()
         self.main_window.mode_switch.modeChanged.connect(self.main_window.on_mode_switched)
-        mode_layout.addWidget(self.main_window.mode_switch)
-        header_layout.addWidget(mode_container)
+        header_layout.addWidget(self.main_window.mode_switch)
 
-        self.main_window.ftp_label = QLabel("FTP")
-        self.main_window.ftp_label.setStyleSheet("color: gray;")
-        header_layout.addWidget(self.main_window.ftp_label)
-        
         self.main_window.ip_label = QLabel("")
         self.main_window.ip_label.setStyleSheet("color: #2196F3; font-weight: bold; margin-left: 10px;")
         self.main_window.ip_label.setVisible(False)
@@ -320,7 +350,17 @@ class UIManager:
         
         layout.insertWidget(0, header_widget)
 
-        layout.addWidget(self.main_window.file_tree)
+        # Both SD lists share the queue area. Other modes only show the queue.
+        self.main_window.sd_panel = SdPanel()
+        self.main_window.sd_panel.setVisible(False)
+        layout.addWidget(self.main_window.sd_panel)
+
+        tabs = self.main_window.file_tabs = QTabWidget()
+        tabs.setDocumentMode(True)
+        tabs.addTab(self.main_window.file_tree, 'To install (0)')
+        tabs.addTab(self.main_window.sd_panel.titles, 'On the card (0)')
+        tabs.tabBar().hide()
+        layout.addWidget(tabs, 1)
 
         self.main_window.file_count_label = QLabel('0 files, 0 B total')
         layout.addWidget(self.main_window.file_count_label)
@@ -331,7 +371,7 @@ class UIManager:
     def create_progress_section(self):
         """Create progress bars section"""
         group = QGroupBox('Transfer Progress')
-        group.setMaximumHeight(180)
+        group.setMaximumHeight(240)
         layout = QVBoxLayout()
 
         current_layout = QHBoxLayout()
@@ -346,6 +386,15 @@ class UIManager:
         self.main_window.current_progress.setTextVisible(True)
         self.main_window.current_progress.setFormat('%p%')
         layout.addWidget(self.main_window.current_progress)
+
+        # SD mode only: what is prepared for the next files, next to what is written now (own color, own label)
+        self.main_window.prepare_label = QLabel('Prepare: idle')
+        self.main_window.prepare_progress = QProgressBar()
+        self.main_window.prepare_progress.setTextVisible(True)
+        self.main_window.prepare_progress.setFormat('%p%')
+        for w in (self.main_window.prepare_label, self.main_window.prepare_progress):
+            w.setVisible(False)
+            layout.addWidget(w)
 
         overall_layout = QHBoxLayout()
         overall_layout.addWidget(QLabel('Overall:'))
@@ -371,7 +420,8 @@ class UIManager:
         self.main_window.auto_connect_checkbox.toggled.connect(lambda c: self.main_window.server_manager.on_auto_connect_toggled(c))
         stats_layout.addWidget(self.main_window.auto_connect_checkbox)
 
-        stats_layout.addWidget(QLabel('Already installed:'))
+        self.main_window.skip_mode_label = QLabel('Already installed:')
+        stats_layout.addWidget(self.main_window.skip_mode_label)
         self.main_window.skip_mode_combo = QComboBox()
         # index == dbi_protocol.SKIP_MODE_*
         self.main_window.skip_mode_combo.addItems(['Console setting', 'Reinstall', 'Skip', 'Prompt'])
@@ -418,6 +468,10 @@ class UIManager:
         self.main_window.queue_sync_status = QLabel('')
         self.main_window.queue_sync_status.setStyleSheet('color: #2196F3; margin-right: 15px;')
         self.main_window.statusBar.addPermanentWidget(self.main_window.queue_sync_status)
+
+        self.main_window.mcp_status = QLabel('')
+        self.main_window.mcp_status.setStyleSheet('color: #9C27B0; margin-right: 15px;')
+        self.main_window.statusBar.addPermanentWidget(self.main_window.mcp_status)
 
         self.main_window.connection_status = QLabel('🔴 Not connected')
         self.main_window.statusBar.addPermanentWidget(self.main_window.connection_status)

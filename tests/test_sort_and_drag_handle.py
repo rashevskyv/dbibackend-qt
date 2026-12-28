@@ -13,7 +13,7 @@ from PyQt6.QtTest import QTest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.main_window import MainWindow
 from src import tree_item_builder, widgets
-from src.queue_manager import QueueManager, STATUS_DONE, STATUS_FAILED
+from src.queue_manager import QueueManager, STATUS_DONE, STATUS_FAILED, STATUS_PROCESS
 
 
 def create_pkg(dir_path: Path, name: str, size: int = 10) -> Path:
@@ -96,7 +96,7 @@ def test_sort_by_keeps_frozen_prefix_and_sorts_folder_children(tmp_path):
     assert q.order == r(done, big, failed, small, folder)  # folder total is 3 bytes
 
     assert q.sort_by('status')
-    assert q.order[:2] == r(done, big) and q.order[-1] == failed.resolve()
+    assert q.order[-2:] == r(done, failed)  # queued first, then done, then failed
     assert not q.sort_by('status')  # already sorted: nothing to sync
 
 
@@ -230,7 +230,7 @@ def test_header_click_sorts_queue_and_keeps_statuses():
         click(1)
         assert names() == ['d_done.nsp', 'a_fail.nsp', 'b.nsp', 'c.nsp', 'e_off.nsp']
         click(4)  # Queued checked, Queued unchecked, Failed
-        assert names() == ['d_done.nsp', 'b.nsp', 'c.nsp', 'e_off.nsp', 'a_fail.nsp']
+        assert names() == ['b.nsp', 'c.nsp', 'd_done.nsp', 'a_fail.nsp', 'e_off.nsp']  # mode 0: unchecked last
         click(0)  # select-all column: no sort, indicator stays
         assert header.sortIndicatorSection() == 4
 
@@ -238,3 +238,23 @@ def test_header_click_sorts_queue_and_keeps_statuses():
         assert done.text(4) == '✅ Done' and fm.item_map['a_fail.nsp'].text(4) == '❌ Failed'
         assert not tree.itemWidget(done, 0).findChild(tree_item_builder.DragHandle).is_draggable()
     win.close()
+
+
+def test_status_sort_four_modes(tmp_path):
+    q = QueueManager()
+    names = ['proc', 'done', 'queued', 'off_queued', 'off_done']
+    ps = {n: create_pkg(tmp_path, n + '.nsp', 10) for n in names}
+    q.add_flat_files(list(ps.values()))
+    rec = lambda n: q.files[ps[n].resolve()]
+    rec('proc').status_code, rec('done').status_code = STATUS_PROCESS, STATUS_DONE
+    rec('off_done').status_code = STATUS_DONE
+    rec('off_queued').checked = rec('off_done').checked = False
+    order = lambda: [p.name[:-4] for p in q.order]
+    q.sort_by('status', status_mode=0)
+    assert order() == ['proc', 'queued', 'done', 'off_queued', 'off_done']
+    q.sort_by('status', status_mode=1)
+    assert order() == ['proc', 'done', 'queued', 'off_done', 'off_queued']
+    q.sort_by('status', status_mode=2)
+    assert order() == ['proc', 'off_queued', 'off_done', 'queued', 'done']
+    q.sort_by('status', status_mode=3)
+    assert order() == ['proc', 'off_done', 'off_queued', 'done', 'queued']

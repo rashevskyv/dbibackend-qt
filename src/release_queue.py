@@ -31,9 +31,9 @@ def _make_bundles(fm, rel, choice, folder: Path) -> list:
     sd = rc.sd_file_count(rel, choice)
     if not sd:
         return release_bundle.bundles(rel, choice, folder)
-    fm.main_window.log('info', f'Packing {sd} file(s) for the microSD...')
-    box = QProgressDialog(f'Packing {sd} file(s) for the microSD...', None, 0, 0, fm.main_window)
-    box.setWindowTitle('Packing')
+    fm.main_window.log('info', f'Listing {sd} file(s) for the microSD (nothing is packed on the PC)...')
+    box = QProgressDialog(f'Listing {sd} file(s) for the microSD...', None, 0, 0, fm.main_window)
+    box.setWindowTitle('Listing files')
     box.setWindowModality(Qt.WindowModality.WindowModal)
     box.setMinimumDuration(0)
     box.show()
@@ -44,7 +44,7 @@ def _make_bundles(fm, rel, choice, folder: Path) -> list:
         QApplication.processEvents()
         worker.join(0.03)
     box.close()
-    fm.main_window.log('info', 'Packing done.')
+    fm.main_window.log('info', 'Listing done.')
     return out[0] if out else []
 
 

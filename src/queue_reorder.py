@@ -111,9 +111,9 @@ def reorder_dragged_path(file_manager, src_path: Path, tgt_path: Optional[Path],
     return False
 
 
-def sort_queue(file_manager, column: str, descending: bool) -> bool:
+def sort_queue(file_manager, column: str, descending: bool, status_mode: int = 0) -> bool:
     """Reorder the install queue by a column; the tree shows the new queue order."""
-    if not file_manager.queue.sort_by(column, descending):
+    if not file_manager.queue.sort_by(column, descending, status_mode):
         return False
     file_manager.update_file_list()
     sm = getattr(file_manager.main_window, 'server_manager', None)

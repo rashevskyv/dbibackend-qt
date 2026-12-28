@@ -504,6 +504,8 @@ class FTPHandler(NetworkTransferHandler):
                 thread = threading.Thread(target=session.run, daemon=True)
                 self.sessions.append((session, thread))
                 thread.start()
+        except OSError as e:
+            self.log_message.emit("error", f"FTP port {self.port} cannot be used (another program or window has it): {e}")
         except Exception as e:
             self.log_message.emit("error", f"FTP Server crashed: {e}")
         finally:

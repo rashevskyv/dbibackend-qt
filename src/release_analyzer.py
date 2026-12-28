@@ -166,6 +166,9 @@ def _sd_split(parts: Sequence[str]) -> Optional[Tuple[int, str]]:
     for i, comp in enumerate(parts[:-1]):
         if comp.lower() in SD_ANCHORS:
             return i, '/'.join([comp.lower()] + list(parts[i + 1:]))
+        # Kefir Hub's auto-update registration of a translation, beside its atmosphere/ folder
+        if [c.lower() for c in parts[i:i + 3]] == ['config', 'kefir', 'folder_sync.d'] and i + 3 < len(parts):
+            return i, '/'.join(['config', 'kefir', 'folder_sync.d'] + list(parts[i + 3:]))
         # bare LayeredFS folder: <TID>/romfs or <TID>/exefs, without atmosphere/contents above it
         if _HEX16.match(comp) and i + 2 < len(parts) and parts[i + 1].lower() in ('romfs', 'exefs'):
             return i, 'atmosphere/contents/' + '/'.join(parts[i:])
@@ -367,8 +370,30 @@ def analyze(paths: Sequence[str], list_archive: Optional[ListArchive] = None) ->
         g.options.sort(key=lambda o: (o.kind == 'mod', o.parent is not None, bool(_UPDATE_WORD.search(o.name)),
                                       o.lang is not None, o.lang != 'en', KIND_ORDER[o.kind], o.key))
         g.updates.sort(key=lambda p: p.version)
+    for opts in [g.options for g in games] + [rel.orphans]:
+        _tell_apart(opts)
     rel.games = games
     return rel
+
+
+def _tell_apart(opts: List[Option]):
+    """Options with the same name get their parent folders, as many as it takes: English/Performance."""
+    same: Dict[str, List[Option]] = {}
+    for o in opts:
+        same.setdefault(o.name, []).append(o)
+    for name, group in same.items():
+        if len(group) < 2:
+            continue
+        parents = [o.key.split('::')[0].split('/')[:-1] for o in group]
+        parents = [p[:-1] if p and p[-1] == name else p for p in parents]
+        for depth in range(1, max(map(len, parents)) + 1):
+            labels = ['/'.join(p[-depth:] + [name]) for p in parents]
+            if len(set(labels)) == len(labels):
+                break
+        else:
+            labels = [o.key for o in group]   # same folder (x.zip next to x/): the full path
+        for o, label in zip(group, labels):
+            o.name = label
 
 
 def _for_game(o: Option, g: Game, shared: bool) -> Option:

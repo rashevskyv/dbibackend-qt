@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-from PyQt6.QtWidgets import QApplication, QFileDialog
+from PyQt6.QtWidgets import QApplication, QFileDialog, QStyleOptionViewItem
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -51,6 +51,13 @@ def test_release_add_edit_and_preset(monkeypatch, tmp_path):
         assert f.read(512)[:len('atmosphere/')] in (b'atmosphere/', b'./PaxHeade')
     assert fm.file_list[bundle].stat().st_size % 512 == 0
     assert fm.file_targets[bundle] == 1   # SD card
+    row, tree = fm.item_map[bundle], win.file_tree
+    shown = []
+    for col in (1, 5):                    # what the row paints; text(1) stays the key
+        opt = QStyleOptionViewItem()
+        win.progress_delegate.initStyleOption(opt, tree.indexFromItem(row, col))
+        shown.append(opt.text)
+    assert shown == ['atmosphere/contents/0100B7C00933A000/romfs', str(folder.resolve())] and row.text(1) == bundle
 
     assert release_queue.can_edit(fm, folder.resolve())
     monkeypatch.setattr(ReleaseDialog, 'ask', lambda rel, choice, *a, **kw: (ReleaseDialog.SMART, {TID: set(), 0: set()}))

@@ -238,6 +238,15 @@ def test_archive_with_a_replacement_file_for_the_mod():
     assert plan(g, {mod, font.key}).sd_files == [(font, 'pakchunk0-Switch_p.pak', pak)]
 
 
+def test_translation_archive_keeps_the_auto_update_registration():
+    # Tears of the Kingdom: the zip holds the mod and Kefir Hub's folder_sync JSON at the card root
+    mod = 'atmosphere/contents/0100B7C00933A000/config.ini'
+    sync = 'config/kefir/folder_sync.d/game-ua.json'
+    g = only_game(analyze(['ua.zip'], archives({'ua.zip': [mod, sync, 'README.txt', 'config/other/a.ini']})))
+    assert g.options[0].kind == 'mod'
+    assert g.options[0].files == [(mod, mod), (sync, sync)]
+
+
 def test_skipped_and_unknown():
     rel = analyze([BASE, 'setup.exe', 'SwitchEmu/Firmware 21.0.0.zip', 'Keys 21.0.0.7z', 'font.zip', 'x.7z', 'Taiko DLC.nsp'],
                   archives({'font.zip': ['pakchunk0-Switch_p.pak'], 'x.7z': ['Game [0100B7C00933A800][v0].nsp']}))
@@ -299,3 +308,11 @@ def test_port_update_layer_is_ticked_and_copied_last():
     assert upd.key in default_choice(g)
     p = plan(g, default_choice(g))
     assert p.sd_files[-1][0] is upd   # copied over the older archive, not under it
+
+
+def test_same_names_get_parent_folders():
+    game = 'Dishonored [0144534844000000][v0].nsp'
+    rel = analyze([game] + [f'{lang}/{mode}/switch/dishonored/{lang}{mode}.ini'
+                            for lang in ('English', 'Russian') for mode in ('Fidelity', 'Performance')])
+    assert sorted(o.name for o in only_game(rel).options) == [
+        'English/Fidelity', 'English/Performance', 'Russian/Fidelity', 'Russian/Performance']

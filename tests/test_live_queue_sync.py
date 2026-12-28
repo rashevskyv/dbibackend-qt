@@ -299,6 +299,8 @@ def test_scenario_8_conflict_detection_and_active_protection():
         assert qm.get_transfer_file_list()["same_name.nsp"] == p1.resolve()
         # a missing first copy loses to an existing second one
         p1.unlink()
+        from src.presence import find_missing
+        qm.gone = find_missing(qm.files)       # the queue never asks the disk itself: this is the background check
         qm.recompute_conflicts()
         assert qm.get_transfer_file_list()["same_name.nsp"] == p2.resolve()
         p1.write_bytes(b'D1' * 50)

@@ -12,7 +12,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QBrush, QCursor
 
 from .widgets import (
-    CHECKED_ROLE, IS_FOLDER_ROLE, FILE_PATH_ROLE, IS_CONFLICT_ROLE
+    CHECKED_ROLE, IS_FOLDER_ROLE, FILE_PATH_ROLE, IS_CONFLICT_ROLE, row_label
 )
 from .utility_functions import format_size
 from .folder_dialog import FolderModeDialog
@@ -23,6 +23,7 @@ from .queue_manager import (
     STATUS_PROCESS, STATUS_DONE, STATUS_FAILED, STATUS_SKIPPED
 )
 from .preset_manager import PresetManager
+from .presence import PresenceCheck
 from .tree_item_builder import (
     build_folder_row, build_file_row,
     update_folder_checkbox_visual, update_folder_aggregate_status
@@ -56,6 +57,17 @@ class FileManager:
         self.file_targets: Dict[str, int] = {}
         self._updating_checkboxes = False
         self._last_sort = (-1, Qt.SortOrder.AscendingOrder)  # no indicator until the first sort
+        self._status_mode = 0
+        # missing files are looked up in a thread, never on the GUI thread (a slow disk can block for minutes)
+        self.presence = PresenceCheck(lambda: self.queue.files.keys(), main_window)
+        self.presence.on_result = self._presence_result
+
+    def _presence_result(self, missing):
+        missing = {p for p in missing if p in self.queue.files}
+        if missing != self.queue.gone:
+            self.queue.gone = missing
+            self.queue.recompute_conflicts()
+            self.update_file_list()
 
     def is_supported_file(self, path: Path) -> bool:
         if self.main_window.mode_switch and self.main_window.mode_switch.mode() in ('http', 'ftp'):
@@ -118,11 +130,7 @@ class FileManager:
                 elif chosen_mode == FolderModeDialog.MODE_FILES:
                     added_files += self.queue.add_flat_files(found_files)
 
-        conflicts = self.queue.recompute_conflicts()
-        for cname in conflicts:
-            self.main_window.log('warning', f"Same file name added twice: '{cname}'. The first copy is sent, the others are skipped.")
-
-        self.update_file_list()
+        self.refresh_after_ingest()
 
         if added_folders > 0 or added_files > 0:
             summary = []
@@ -131,6 +139,13 @@ class FileManager:
             if added_files > 0:
                 summary.append(f"{added_files} file(s)")
             self.main_window.log('info', f"Added {', '.join(summary)}")
+
+    def refresh_after_ingest(self):
+        conflicts = self.queue.recompute_conflicts()
+        for cname in conflicts:
+            self.main_window.log('warning', f"Same file name added twice: '{cname}'. The first copy is sent, the others are skipped.")
+
+        self.update_file_list()
 
     def add_files(self):
         """Add files using file dialog and route to unified ingestion."""
@@ -192,6 +207,21 @@ class FileManager:
         return qr_move_selected_next(self)
 
     def update_file_list(self):
+        """Rebuild the tree with it hidden: a visible tree lays out every earlier row again for each new row
+        widget (quadratic, seconds for a big preset)."""
+        tree = self.main_window.file_tree
+        on_screen, had_focus = tree.isVisible(), tree.hasFocus()
+        if on_screen:       # a tree not shown yet must not get an explicit hide: it would stay hidden
+            tree.hide()
+        try:
+            self._fill_file_list()
+        finally:
+            if on_screen:
+                tree.show()
+            if had_focus:
+                tree.setFocus()
+
+    def _fill_file_list(self):
         """Populate the tree widget reflecting folders and files with accurate icons and states in explicit queue order."""
         self.main_window.file_tree.clear()
         self.item_map.clear()
@@ -291,6 +321,13 @@ class FileManager:
         self.main_window.on_item_checked()
         if self.main_window.search_box.text():
             self.filter_files(self.main_window.search_box.text())
+        self._mark_sd_unsupported()
+        self.presence.ask()
+
+    def _mark_sd_unsupported(self):
+        sd = getattr(self.main_window, 'sd', None)
+        if sd is not None:
+            sd.mark_unsupported()
 
     def _on_folder_checkbox_toggled(self, folder_item: QTreeWidgetItem, state: int):
         if self._updating_checkboxes:
@@ -404,6 +441,7 @@ class FileManager:
         text = (f"Selected: {selected_count} / {total_count} files, "
                 f"{format_size(selected_size)} / {format_size(total_size)} total")
         self.main_window.file_count_label.setText(text)
+        self.main_window.file_tabs.setTabText(0, f'To install ({total_count})')
 
     def target_problem(self, name: str, path: Path, target_idx: int) -> Optional[str]:
         """Why the package cannot go to that drive, or None. Uses the console's free space
@@ -519,7 +557,7 @@ class FileManager:
             for c in range(self.main_window.file_tree.columnCount()):
                 item.setForeground(c, QBrush(self.main_window.palette().text().color()))
             if status == 'process':
-                item.setText(4, '🔄 Process')
+                item.setText(4, '🔄 In progress')
                 item.setForeground(4, QColor('#2196F3'))
                 item.setData(4, Qt.ItemDataRole.UserRole, STATUS_PROCESS)
             elif status == 'done':
@@ -559,8 +597,15 @@ class FileManager:
         if section not in SORT_COLUMNS:
             header.setSortIndicator(*self._last_sort)
             return
+        was_status = self._last_sort[0] == 4
         self._last_sort = (section, header.sortIndicatorOrder())
-        qr_sort_queue(self, SORT_COLUMNS[section], header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder)
+        column = SORT_COLUMNS[section]
+        if column == 'status':  # 4 orders, one per click; the arrow shows the unchecked-rows side
+            self._status_mode = (self._status_mode + 1) % 4 if was_status else 0
+            order = Qt.SortOrder.AscendingOrder if self._status_mode < 2 else Qt.SortOrder.DescendingOrder
+            self._last_sort = (section, order)
+            header.setSortIndicator(section, order)
+        qr_sort_queue(self, column, header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder, self._status_mode)
 
     def get_file_status_code(self, filename: str) -> int:
         item = self.item_map.get(filename); return (item.data(4, Qt.ItemDataRole.UserRole) or 0) if item else 0
@@ -590,7 +635,7 @@ class FileManager:
                 c_matches = False
                 for c in range(top.childCount()):
                     child = top.child(c)
-                    cm = search in child.text(1).lower()
+                    cm = search in f'{child.text(1)}\n{row_label(child)}'.lower()
                     child.setHidden(not cm and not f_match)
                     if cm:
                         c_matches = True
@@ -625,6 +670,7 @@ class FileManager:
                 item.setForeground(c, brush)
             item.setText(4, "Queued")
             item.setData(4, Qt.ItemDataRole.UserRole, STATUS_QUEUED)
+        self._mark_sd_unsupported()
 
     def handle_server_start(self):
         self.dim_unchecked_items()
@@ -646,5 +692,5 @@ class FileManager:
 
     def save_file_list_as_batch(self): self.preset_manager.save_file_list_as_batch()
     def save_preset(self): self.preset_manager.save_preset()
-    def load_preset(self, path: Optional[Path] = None): self.preset_manager.load_preset(path)
+    def load_preset(self, path: Optional[Path] = None): return self.preset_manager.load_preset(path)
     def delete_preset(self): self.preset_manager.delete_preset()
