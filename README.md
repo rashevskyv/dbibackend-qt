@@ -76,7 +76,7 @@
 
 ### 💽 Switch SD card in this PC
 
-Select **SD in PC** to install `.nsp`, `.nsz`, `.xci` and `.xcz` files directly to the file-based emuMMC on the Switch SD card in this PC. The console is not needed. Put the separate `nxsd.exe` next to the app or set its path in *Tools > SD card in this PC – engine path...*. The default fallback is `D:\git\dev\nxsd\src\Nxsd\bin\Release\net10.0\nxsd.exe`. On Windows each card has its own `%APPDATA%\dbibackend-qt\nxsd\<card id>\work` folder. The app uses the volume serial number for a drive and a hash of the normalized path for a folder. Keep this folder private. It can contain decrypted data.
+Select **SD in PC** to install `.nsp`, `.nsz`, `.xci` and `.xcz` files directly to the file-based emuMMC on the Switch SD card in this PC. The console is not needed. This mode needs the separate program **NXSD** (`nxsd.exe`). It is a dependency, not part of this app. Its source is the separate project `D:\git\dev\nxsd` (no public release yet). It needs the **.NET 10 runtime**. Put `nxsd.exe` next to the app or set its path in *Tools > SD card in this PC – engine path...*. On Windows each card has its own `%APPDATA%\dbibackend-qt\nxsd\<card id>\work` folder. The app uses the volume serial number for a drive and a hash of the normalized path for a folder. Keep this folder private. It can contain decrypted data.
 
 Select a card or use *Browse folder...*. The card needs `emuMMC\emummc.ini`. `prod.keys` must be in the configured `sd_keys_dir` or, by default, in `switch` on the card. `title.keys` is optional. Click *Read card*, select any titles to remove and click **Install to card**.
 
