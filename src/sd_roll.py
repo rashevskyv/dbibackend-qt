@@ -33,6 +33,8 @@ def cluster_size(card) -> int:
             if ctypes.windll.kernel32.GetDiskFreeSpaceW(root, ctypes.byref(sectors), ctypes.byref(per),
                                                         ctypes.byref(_free), ctypes.byref(_total)):
                 return max(512, sectors.value * per.value)
+        else:
+            return max(512, os.statvfs(card).f_frsize)
     except (OSError, AttributeError, ValueError):
         pass
     return DEFAULT_CLUSTER

@@ -2,7 +2,6 @@
 SD card mode UI: the panel (card picker, installed titles, restore / empty trash)
 and SdMode, the glue between the panel, SdController and the main window's queue.
 """
-import sys
 import threading
 import time
 from pathlib import Path
@@ -31,7 +30,7 @@ CHECK_EVERY = 10.0        # seconds between card checks while a job runs (a stat
 
 
 PAUSED_TITLE = ' | SD install paused'
-DOWNLOADING = 'Downloading nxsd.exe, the SD card engine…'
+DOWNLOADING = 'Downloading NXSD, the SD card engine…'
 
 
 class _ScanThread(QThread):
@@ -211,7 +210,7 @@ class SdPanel(QGroupBox):
 
     def fetch_engine(self):
         """Download nxsd in the background: the card list and the window stay usable."""
-        if self._fetching or self.engine_path or sys.platform != 'win32':
+        if self._fetching or self.engine_path or not eng.NXSD_SHA256:   # nothing is published for this computer
             return
         self._fetching = True
         self.set_engine_status(DOWNLOADING)
@@ -652,7 +651,7 @@ class SdMode(QObject):
                 self.ctl.request_stop()
             return
         if self.panel._fetching and not self.panel.engine_path:     # a job that waits for it blocks closing
-            return self._warn('nxsd.exe is still downloading. Start the install when it finishes.')
+            return self._warn('NXSD is still downloading. Start the install when it finishes.')
         self._started = time.monotonic()
         files = list(self.mw.server_manager.get_checked_files().values())
         self.run_ui(lambda card: self.ctl.install(card, files, self.panel.removal_ids()))

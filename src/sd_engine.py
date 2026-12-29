@@ -10,6 +10,7 @@ The engine never prints key material and this module never reads prod.keys.
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -24,7 +25,26 @@ from typing import Callable, Dict, List, Optional
 from .queue_manager import SUPPORTED_EXTENSIONS
 
 DEV_ENGINE_PATH = Path(r'D:\git\dev\nxsd\src\Nxsd\bin\Release\net10.0\nxsd.exe')
-MISSING_ENGINE = 'Engine nxsd.exe was not found. Set its path in Tools > SD card in this PC – engine path...'
+# nxsd is downloaded when no copy is found. A new nxsd release needs a new version and new SHA-256 values here.
+NXSD_VERSION = '0.2.0'
+NXSD_BUILDS = {   # the published builds; macOS and ARM Linux have none
+    'win32': ('nxsd.exe', '80f9d49c47294c59a28005fb0d6968c45c8303f631d41bf497c7b2ee3e7b6240'),
+    'linux': ('nxsd', 'b51e4db32cf83689500a3270aad71f52ebf0dadf218f79225cbfddb0e6740528'),
+}
+
+
+def engine_build(system: str = '', machine: str = ''):
+    """(file name, SHA-256) of the engine for this computer; the SHA-256 is empty when nothing is published for it."""
+    system, machine = system or sys.platform, machine or platform.machine()
+    if system == 'linux' and machine != 'x86_64':
+        return 'nxsd', ''
+    return NXSD_BUILDS.get(system, ('nxsd', ''))
+
+
+ENGINE_NAME, NXSD_SHA256 = engine_build()
+NXSD_URL = f'https://github.com/rashevskyv/nxsd/releases/download/v{NXSD_VERSION}/{ENGINE_NAME}'
+MISSING_ENGINE = (f'Engine {ENGINE_NAME} was not found. Set its path in Tools > SD card in this PC – engine path...'
+                  if NXSD_SHA256 else 'SD card mode needs Windows or Linux x86-64: there is no NXSD build for this computer.')
 EXIT_OK, EXIT_REFUSED = 0, 2
 HEX32 = re.compile(r'[0-9a-fA-F]{32}')
 
@@ -135,10 +155,6 @@ def sweep_probe_dirs(alive=lambda pid: False):
             shutil.rmtree(p, ignore_errors=True)
 
 
-# nxsd is downloaded when no copy is found. A new nxsd release needs a new version and SHA-256 here.
-NXSD_VERSION = '0.1.0'
-NXSD_URL = f'https://github.com/rashevskyv/nxsd/releases/download/v{NXSD_VERSION}/nxsd.exe'
-NXSD_SHA256 = '1e91757ab3db4b89466346dfdc452e42a6e2b469cc4b8d71cdcfc35f1e7ab437'
 DOWNLOAD_CHUNK = 1 << 20
 _FETCH_LOCK = threading.Lock()   # one download per window; a second caller waits for it
 
@@ -152,7 +168,7 @@ def engine_cache_dir() -> Path:
 
 
 def download_engine(dest: Path, url: str = '', sha256: str = '') -> Path:
-    """Fetch nxsd.exe to dest. Keep it only when its SHA-256 matches; no partial file stays behind."""
+    """Fetch the engine to dest. Keep it only when its SHA-256 matches; no partial file stays behind."""
     import http.client
     import urllib.request
     url, sha256 = url or NXSD_URL, sha256 or NXSD_SHA256
@@ -172,7 +188,8 @@ def download_engine(dest: Path, url: str = '', sha256: str = '') -> Path:
                 digest.update(chunk)
                 out.write(chunk)
         if digest.hexdigest() != sha256.lower():
-            raise EngineDownloadError('nxsd.exe checksum does not match. The download was discarded.')
+            raise EngineDownloadError(f'{dest.name} checksum does not match. The download was discarded.')
+        os.chmod(part, 0o755)                # mkstemp gives 0600; Linux must be able to run it
         try:
             os.replace(part, dest)
         except OSError:
@@ -186,17 +203,17 @@ def download_engine(dest: Path, url: str = '', sha256: str = '') -> Path:
 
 
 def resolve_engine(configured: str = '', fetch: bool = False) -> Optional[Path]:
-    """Setting first, then nxsd.exe next to the app, then the dev build path, then the download.
+    """Setting first, then the engine next to the app, then the dev build path, then the download.
     fetch=True may download; call it only from a background thread."""
     if configured:   # a path the user set is the only one: never replaced by a copy
         return Path(configured).absolute() if Path(configured).is_file() else None
-    for p in (app_dir() / 'nxsd.exe', DEV_ENGINE_PATH):
+    for p in (app_dir() / ENGINE_NAME, DEV_ENGINE_PATH):
         if p.is_file():
             return p.absolute()
-    cached = engine_cache_dir() / 'nxsd.exe'
+    cached = engine_cache_dir() / ENGINE_NAME
     if cached.is_file():
         return cached.absolute()
-    if fetch and sys.platform == 'win32':   # only a Windows build of nxsd is published
+    if fetch and NXSD_SHA256:
         with _FETCH_LOCK:
             return (cached if cached.is_file() else download_engine(cached)).absolute()
     return None

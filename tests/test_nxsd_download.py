@@ -3,7 +3,6 @@ import hashlib
 import http.client
 import http.server
 import io
-import sys
 import threading
 import time
 import urllib.request
@@ -86,7 +85,7 @@ def test_the_panel_downloads_in_the_background(qapp, monkeypatch):
         release.wait(5)
         return Path('nxsd.exe')
 
-    monkeypatch.setattr(sys, 'platform', 'win32')
+    monkeypatch.setattr(eng, 'NXSD_SHA256', '0' * 64)   # a computer with a published build
     monkeypatch.setattr(eng, 'resolve_engine', slow)
     panel = sd_panel.SdPanel()
     panel.fetch_engine()
@@ -99,8 +98,15 @@ def test_the_panel_downloads_in_the_background(qapp, monkeypatch):
     assert panel.toolTip() == 'Engine: nxsd.exe'
 
 
+def test_each_computer_gets_its_own_build():
+    assert eng.engine_build('win32', 'AMD64')[0] == 'nxsd.exe' and eng.engine_build('win32', 'ARM64')[1]
+    name, sha = eng.engine_build('linux', 'x86_64')
+    assert name == 'nxsd' and len(sha) == 64 and sha != eng.engine_build('win32', 'AMD64')[1]
+    assert eng.engine_build('linux', 'aarch64')[1] == '' and eng.engine_build('darwin', 'arm64')[1] == ''
+
+
 def test_resolve_downloads_only_when_asked_and_only_once(tmp_path, monkeypatch):
-    monkeypatch.setattr(sys, 'platform', 'win32')
+    monkeypatch.setattr(eng, 'NXSD_SHA256', '0' * 64)
     monkeypatch.setattr(eng, 'app_dir', lambda: tmp_path / 'empty')
     monkeypatch.setattr(eng, 'DEV_ENGINE_PATH', tmp_path / 'empty' / 'nxsd.exe')
     monkeypatch.setattr(eng, 'data_dir', lambda: tmp_path / 'data')
@@ -116,7 +122,7 @@ def test_resolve_downloads_only_when_asked_and_only_once(tmp_path, monkeypatch):
     assert eng.resolve_engine('') is None
     assert fetched == []
     first = eng.resolve_engine('', fetch=True)
-    assert first == (eng.engine_cache_dir() / 'nxsd.exe').absolute()
+    assert first == (eng.engine_cache_dir() / eng.ENGINE_NAME).absolute()
     assert eng.resolve_engine('', fetch=True) == first
     assert len(fetched) == 1
     assert eng.resolve_engine(str(tmp_path / 'missing.exe'), fetch=True) is None

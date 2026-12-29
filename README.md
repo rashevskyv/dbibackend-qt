@@ -3,7 +3,7 @@
 **DBI Backend Qt** is a modern, feature-rich graphical user interface (GUI) for the **DBI** installer (Nintendo Switch). Built with Python 3 and PyQt6, this tool provides a superior alternative to traditional CLI backends, offering an advanced file queue, visual feedback, and deep OS integration.
 
 ![Version](https://img.shields.io/badge/version-2.9.25-blue)
-![Platform](https://img.shields.io/badge/platform-Windows-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
@@ -76,7 +76,24 @@
 
 ### 💽 Switch SD card in this PC
 
-Select **SD in PC** to install `.nsp`, `.nsz`, `.xci` and `.xcz` files directly to the file-based emuMMC on the Switch SD card in this PC. The console is not needed. This mode uses the separate program [**NXSD**](https://github.com/rashevskyv/nxsd) (`nxsd.exe`). On Windows the app downloads it when you first enter the mode. The download is about 75 MB. The app checks its SHA-256 and keeps it in `%APPDATA%\dbibackend-qt\nxsd\engine`. You do not need the .NET runtime. To use your own build, put `nxsd.exe` next to the app. Or set its path in *Tools > SD card in this PC – engine path...*. On Windows each card has its own `%APPDATA%\dbibackend-qt\nxsd\<card id>\work` folder. The app uses the volume serial number for a drive and a hash of the normalized path for a folder. Keep this folder private. It can contain decrypted data.
+Select **SD in PC** to install `.nsp`, `.nsz`, `.xci` and `.xcz` files directly to the file-based emuMMC on the Switch SD card in this PC. The console is not needed.
+
+This mode uses the separate program [**NXSD**](https://github.com/rashevskyv/nxsd). The app downloads it when you first enter the mode. The download is about 75 MB. The app checks its SHA-256. You do not need the .NET runtime.
+
+| System | Engine | Data folder |
+| :--- | :--- | :--- |
+| Windows 64-bit | `nxsd.exe` | `%APPDATA%\dbibackend-qt\nxsd` |
+| Linux x86-64 | `nxsd` | `~/.dbibackend-qt/nxsd` |
+
+macOS and ARM Linux are not supported: there is no NXSD build for them.
+
+**Linux:**
+
+*   The release has only a Windows `.exe`. On Linux, [run the app from source](#running-from-source).
+*   Mount the card with the kernel `vfat` driver (FAT32) or `exfat` driver (Linux 6.7 or later), as your own user. A FUSE driver does not work. NXSD checks this and stops before it installs anything.
+*   Linux support is new. It is **not tested on a real card or console yet**. Back up the card first.
+
+To use your own build, put it next to the app. Or set its path in *Tools > SD card in this PC – engine path...*. Each card has its own `<card id>\work` folder in the data folder. The app identifies a drive by its volume ID and a folder by a hash of its path. Keep this folder private. It can contain decrypted data.
 
 Select a card or use *Browse folder...*. The card needs `emuMMC\emummc.ini`. `prod.keys` must be in the configured `sd_keys_dir` or, by default, in `switch` on the card. `title.keys` is optional. Click *Read card*, select any titles to remove and click **Install to card**.
 
