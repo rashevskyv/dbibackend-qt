@@ -366,15 +366,19 @@ class SdController(QObject):
         if self.card_state(card) != (work, state):
             raise SdError('Card or rollback changed. Reconnect the same card and try again.')
 
-    def engine(self) -> Optional[Path]:
-        return eng.resolve_engine(self.get_setting('sd_engine_path', '') or '')
+    def engine(self, fetch: bool = False) -> Optional[Path]:
+        return eng.resolve_engine(self.get_setting('sd_engine_path', '') or '', fetch)
 
     def allow_mcp_write(self) -> bool:
         return self.get_setting('mcp_allow_card_write', False) is True
 
     # --- requests ---
     def _precheck(self, card) -> Path:
-        e = self.engine()
+        """Runs in a job thread only: it may download the engine (MCP can start a job before SD mode)."""
+        try:
+            e = self.engine(fetch=True)
+        except (OSError, eng.EngineDownloadError) as error:
+            raise SdError(f'{eng.MISSING_ENGINE} ({error})')
         if e is None:
             raise SdError(eng.MISSING_ENGINE)
         problems = eng.card_problems(card, self.keys)

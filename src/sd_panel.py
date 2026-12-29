@@ -2,6 +2,7 @@
 SD card mode UI: the panel (card picker, installed titles, restore / empty trash)
 and SdMode, the glue between the panel, SdController and the main window's queue.
 """
+import sys
 import threading
 import time
 from pathlib import Path
@@ -30,6 +31,7 @@ CHECK_EVERY = 10.0        # seconds between card checks while a job runs (a stat
 
 
 PAUSED_TITLE = ' | SD install paused'
+DOWNLOADING = 'Downloading nxsd.exe, the SD card engine…'
 
 
 class _ScanThread(QThread):
@@ -55,10 +57,13 @@ class SdPanel(QGroupBox):
     card_changed = pyqtSignal(str)
     titles_changed = pyqtSignal()
     refreshed = pyqtSignal()           # a scan ended: the card must be checked again
+    engine_fetched = pyqtSignal(str)   # the status after a background download of nxsd
 
     def __init__(self, parent=None):
         super().__init__('Switch SD card in this PC', parent)
         self._scan = None
+        self._fetching = False
+        self.engine_fetched.connect(self._engine_fetched)
         self._busy = False
         self._has_probe = False
         self.invalid = False       # the selected card failed the check: Read card stays off
@@ -200,11 +205,40 @@ class SdPanel(QGroupBox):
 
     def set_engine_status(self, status):
         self.engine_label.setText(status)
-        self.engine_label.setVisible(status == eng.MISSING_ENGINE)
-        self.setToolTip('' if status == eng.MISSING_ENGINE else status)
+        shown = status == DOWNLOADING or status.startswith(eng.MISSING_ENGINE)
+        self.engine_label.setVisible(shown)
+        self.setToolTip('' if shown else status)
+
+    def fetch_engine(self):
+        """Download nxsd in the background: the card list and the window stay usable."""
+        if self._fetching or self.engine_path or sys.platform != 'win32':
+            return
+        self._fetching = True
+        self.set_engine_status(DOWNLOADING)
+        self.set_busy(self._busy)
+
+        def work():
+            try:
+                status = f'Engine: {eng.resolve_engine(fetch=True)}'
+            except (OSError, eng.EngineDownloadError) as e:
+                status = f'{eng.MISSING_ENGINE} Press Refresh to try again. ({e})'
+            self.engine_fetched.emit(status)
+
+        threading.Thread(target=work, daemon=True).start()   # daemon: closing the window never waits
+
+    def _engine_fetched(self, status):
+        self._fetching = False
+        self.set_busy(self._busy)
+        if not self.engine_path:        # else the user chose an engine during the download
+            self.set_engine_status(status)
+            self.refreshed.emit()       # check the selected card again, now with the engine
 
     def _scan_result(self, cards, status, want, prefer):
+        if self._fetching and not self.engine_path:
+            status = DOWNLOADING
         self.set_engine_status(status)
+        if status == eng.MISSING_ENGINE:
+            self.fetch_engine()
         if self._has_probe:
             return  # A newer read selected a card while this scan was running.
         self.set_cards([c[0] for c in cards], want, {c[0]: c[1] for c in cards})
@@ -269,6 +303,9 @@ class SdPanel(QGroupBox):
                          and (w not in self._card_buttons or self.card_combo.count() > 0))
         if self.invalid:
             self.read_btn.setEnabled(False)
+        if self._fetching and not self.engine_path:   # a job that waits for the download blocks closing
+            for w in self._card_buttons:
+                w.setEnabled(False)
         if not self.can_restore:
             self.restore_btn.setEnabled(False)
         if self.recovery_only:
@@ -546,8 +583,8 @@ class SdMode(QObject):
             return
         if not eng.is_card_root(card, self.ctl.keys):
             return
-        if not p.engine_label.text():
-            # MCP can read a card before the first switch to SD mode.
+        if not p.engine_label.text() or p.engine_label.text().startswith(eng.MISSING_ENGINE):
+            # MCP can read a card before the first switch to SD mode; a job may have downloaded the engine.
             engine = self.ctl.engine()
             p.set_engine_status(f'Engine: {engine}' if engine else eng.MISSING_ENGINE)
         if card != p.selected_card():
@@ -614,6 +651,8 @@ class SdMode(QObject):
             if time.monotonic() - self._started >= DOUBLE_CLICK:    # the second click of a double click is no Stop
                 self.ctl.request_stop()
             return
+        if self.panel._fetching and not self.panel.engine_path:     # a job that waits for it blocks closing
+            return self._warn('nxsd.exe is still downloading. Start the install when it finishes.')
         self._started = time.monotonic()
         files = list(self.mw.server_manager.get_checked_files().values())
         self.run_ui(lambda card: self.ctl.install(card, files, self.panel.removal_ids()))

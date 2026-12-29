@@ -135,12 +135,70 @@ def sweep_probe_dirs(alive=lambda pid: False):
             shutil.rmtree(p, ignore_errors=True)
 
 
-def resolve_engine(configured: str = '') -> Optional[Path]:
-    """Setting first, then nxsd.exe next to the app, then the dev build path."""
-    candidates = (Path(configured),) if configured else (app_dir() / 'nxsd.exe', DEV_ENGINE_PATH)
-    for p in candidates:
+# nxsd is downloaded when no copy is found. A new nxsd release needs a new version and SHA-256 here.
+NXSD_VERSION = '0.1.0'
+NXSD_URL = f'https://github.com/rashevskyv/nxsd/releases/download/v{NXSD_VERSION}/nxsd.exe'
+NXSD_SHA256 = '1e91757ab3db4b89466346dfdc452e42a6e2b469cc4b8d71cdcfc35f1e7ab437'
+DOWNLOAD_CHUNK = 1 << 20
+_FETCH_LOCK = threading.Lock()   # one download per window; a second caller waits for it
+
+
+class EngineDownloadError(RuntimeError):
+    pass
+
+
+def engine_cache_dir() -> Path:
+    return data_dir() / 'engine' / NXSD_VERSION
+
+
+def download_engine(dest: Path, url: str = '', sha256: str = '') -> Path:
+    """Fetch nxsd.exe to dest. Keep it only when its SHA-256 matches; no partial file stays behind."""
+    import http.client
+    import urllib.request
+    url, sha256 = url or NXSD_URL, sha256 or NXSD_SHA256
+    if not url or not sha256:
+        raise EngineDownloadError('nxsd download is not set up in this build.')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for old in dest.parent.glob('*.part'):   # left by a window that closed during a download
+        try:
+            old.unlink()
+        except OSError:
+            pass                             # another window is writing it
+    handle, name = tempfile.mkstemp(suffix='.part', dir=dest.parent)   # never shared between downloads
+    part, digest = Path(name), hashlib.sha256()
+    try:
+        with os.fdopen(handle, 'wb') as out, urllib.request.urlopen(url, timeout=30) as response:
+            for chunk in iter(lambda: response.read(DOWNLOAD_CHUNK), b''):
+                digest.update(chunk)
+                out.write(chunk)
+        if digest.hexdigest() != sha256.lower():
+            raise EngineDownloadError('nxsd.exe checksum does not match. The download was discarded.')
+        try:
+            os.replace(part, dest)
+        except OSError:
+            if not dest.is_file():           # else another window installed it and runs it now
+                raise
+    except http.client.HTTPException as e:   # not an OSError: a cut or malformed reply
+        raise EngineDownloadError(f'The server sent a broken reply: {e!r}') from e
+    finally:
+        part.unlink(missing_ok=True)
+    return dest
+
+
+def resolve_engine(configured: str = '', fetch: bool = False) -> Optional[Path]:
+    """Setting first, then nxsd.exe next to the app, then the dev build path, then the download.
+    fetch=True may download; call it only from a background thread."""
+    if configured:   # a path the user set is the only one: never replaced by a copy
+        return Path(configured).absolute() if Path(configured).is_file() else None
+    for p in (app_dir() / 'nxsd.exe', DEV_ENGINE_PATH):
         if p.is_file():
             return p.absolute()
+    cached = engine_cache_dir() / 'nxsd.exe'
+    if cached.is_file():
+        return cached.absolute()
+    if fetch and sys.platform == 'win32':   # only a Windows build of nxsd is published
+        with _FETCH_LOCK:
+            return (cached if cached.is_file() else download_engine(cached)).absolute()
     return None
 
 
