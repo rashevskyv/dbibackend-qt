@@ -26,10 +26,10 @@ from .queue_manager import SUPPORTED_EXTENSIONS
 
 DEV_ENGINE_PATH = Path(r'D:\git\dev\nxsd\src\Nxsd\bin\Release\net10.0\nxsd.exe')
 # nxsd is downloaded when no copy is found. A new nxsd release needs a new version and new SHA-256 values here.
-NXSD_VERSION = '0.2.0'
+NXSD_VERSION = '0.2.1'
 NXSD_BUILDS = {   # the published builds; macOS and ARM Linux have none
-    'win32': ('nxsd.exe', '80f9d49c47294c59a28005fb0d6968c45c8303f631d41bf497c7b2ee3e7b6240'),
-    'linux': ('nxsd', 'b51e4db32cf83689500a3270aad71f52ebf0dadf218f79225cbfddb0e6740528'),
+    'win32': ('nxsd.exe', 'f9fb8ccac09741a2d7fece322f3f64346b7e5ebed099f4ec2d094b78dd909c87'),
+    'linux': ('nxsd', '97d98e74a8689025669f9177e413519d65837e1e04581a7e5333d63956a34d3c'),
 }
 
 
@@ -333,6 +333,7 @@ class EngineRun:
                 self.cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 stdin=subprocess.PIPE if self.pipe_stdin else subprocess.DEVNULL,
                 text=True, encoding='utf-8', errors='replace', creationflags=flags,
+                start_new_session=True,  # Linux: Ctrl+C or a closed terminal must not stop a card write
                 env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
         with self.proc as process:
             for raw in process.stdout:
